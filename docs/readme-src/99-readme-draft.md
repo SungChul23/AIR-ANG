@@ -1,14 +1,37 @@
-# Smokestack Guard — 굴뚝 TMS 데이터 파이프라인 · AI 사전 경고
+<p align="center">
+  <img src="docs/assets/mascot.png" width="170" alt="Smokestack Guard 마스코트 — AI 태블릿을 든 굴뚝">
+</p>
+
+<h1 align="center">Smokestack Guard</h1>
+
+<p align="center"><b>굴뚝 TMS 데이터 파이프라인 · AI 사전 경고</b></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/AWS-Seoul-FF9900?logo=amazonwebservices&logoColor=white" alt="AWS">
+  <img src="https://img.shields.io/badge/Terraform-1.15-7B42BC?logo=terraform&logoColor=white" alt="Terraform">
+  <img src="https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Apache_Iceberg-Silver-4E8EE9?logo=apache&logoColor=white" alt="Apache Iceberg">
+  <img src="https://img.shields.io/badge/SageMaker-Serverless-01A88D" alt="SageMaker">
+  <img src="https://img.shields.io/badge/Bedrock-RAG_·_Guardrails-232F3E" alt="Bedrock">
+</p>
 
 > 전국 굴뚝의 30분 측정값을 **빠짐없이 모으고**, 배출허용기준에 가까워지는 배출구를 **1시간 먼저 알리고**, **근거와 함께 설명**합니다.
 
-부트캠프 기업연계 최종 프로젝트 · 5인 팀 · 2026-10-28 ~ 12-17 (7주) · AWS 서울 리전 단일 계정
+팀 **연기대상** · SK planet T academy AI 데이터 엔지니어 1기 기업 MATCH 프로젝트(멘토링 SK AX) · 5인 팀 · 2026-10-28 ~ 12-17 (7주) · AWS 서울 리전 단일 계정
 
 | 놓친 데이터 | 측정 → 화면 | 파이프라인 안정성 | 데이터 규모 | 비용 |
 |---|---|---|---|---|
 | 책임 누락률 **0.53%** (목표 1% 이하) | 약 **23분** | 수집 **5,458회 오류 0** · 30분 흐름 성공률 **99.7~99.9%** | 대만 원본 **159.7M줄** · 국내 관측 **1,144만 행** | 38일 **$320** — 파이프라인은 1할 미만 |
 
 📌 대표 화면 GIF (관제 지도 → 굴뚝 상세 → AI 경고 → 에이전트 질문)
+
+<details>
+<summary><b>발표</b> · 기업 MATCH 프로젝트 발표회 · 2026-12-17(목) 오후 2시~5시 · 유튜브 생중계</summary>
+<br>
+<p align="center">
+  <img src="docs/assets/presentation-poster.png" width="360" alt="기업 MATCH 프로젝트 발표회 포스터 — 팀 연기대상: 굴뚝 데이터 파이프라인 구축 및 AI 기반 대기오염물질 경고 시스템">
+</p>
+</details>
 
 ---
 
