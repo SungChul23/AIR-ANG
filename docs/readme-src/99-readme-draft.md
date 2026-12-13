@@ -23,7 +23,16 @@
 |---|---|---|---|---|
 | 책임 누락률 **0.53%** (목표 1% 이하) | 약 **23분** | 수집 **5,458회 오류 0** · 30분 흐름 성공률 **99.7~99.9%** | 대만 원본 **159.7M줄** · 국내 관측 **1,144만 행** | 38일 **$320** — 파이프라인은 1할 미만 |
 
-📌 대표 화면 GIF (관제 지도 → 굴뚝 상세 → AI 경고 → 에이전트 질문)
+<p align="center"><img src="docs/assets/demo/hero.gif" width="100%" alt="AI 사전 예측 목록에서 굴뚝을 열어 60분 뒤 위험 진입 확률과 판단 근거를 보고, 에이전트에게 지금 경고 굴뚝을 묻는 장면"></p>
+<p align="center"><sub>AI 사전 예측 → 굴뚝 상세(60분 뒤 진입 확률 78%·판단 근거 TOP 3) → 에이전트 "지금 경고 뜬 굴뚝 알려줘" · 실제 운영 화면, 2026-12-13</sub></p>
+
+<details>
+<summary><b>더 보기</b> — 처음 쓰는 사람용 튜토리얼 16단계 · 법령 질문까지 이어진 전체 장면</summary>
+
+<p align="center"><img src="docs/assets/demo/tutorial.gif" width="100%" alt="모키가 안내하는 화면 튜토리얼 16단계"></p>
+<p align="center"><img src="docs/assets/demo/demo-full.gif" width="100%" alt="에이전트에게 경고 굴뚝과 TMS 과태료 기준을 이어서 묻는 전체 장면"></p>
+
+</details>
 
 <details>
 <summary><b>발표</b> · 기업 MATCH 프로젝트 발표회 · 2026-12-17(목) 오후 2시~5시 · 유튜브 생중계</summary>
