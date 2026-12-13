@@ -725,11 +725,16 @@ RDS 판정·에이전트 뷰 (읽기 전용 역할) ─────────�
 
 ## 10. 화면
 
-📌 관제 지도 (전국 48칸, 단계별 기호)
-📌 굴뚝 상세 — 추세·물질 선택·AI 사전 경고
-📌 AI 예측 화면
-📌 에이전트 '모키' 대화 + 근거 법령 링크
-📌 CCTV 라이브 탭
+실제 운영 화면입니다(2026-12-13 17:30 측정분).
+
+| | |
+|---|---|
+| <img src="docs/assets/screens/01-map.png" alt="전국 굴뚝 관제 지도"><br><sub>**관제 지도** — 단계별(주의·경고·위험·초과) 굴뚝 수와 지역 묶음, 30분 단위 시간 되감기</sub> | <img src="docs/assets/screens/04-ai-forecast.png" alt="AI 사전 예측 목록"><br><sub>**AI 사전 예측** — 60분 안 90% 진입 확률, 60분 뒤 예상, 판단 근거 1위, 직전 예측 채점(맞춤·놓침·오경보)</sub> |
+| <img src="docs/assets/screens/02-stack-detail.png" alt="굴뚝 상세 추세"><br><sub>**굴뚝 상세** — 24시간 추세와 지금 → +1h 예측선, NOx·SOx 외 측정 물질(TSP·HCl·CO) 선택</sub> | <img src="docs/assets/screens/03-stack-detail-ai.png" alt="굴뚝 상세 AI 사전 예측"><br><sub>**AI 사전 예측 상세** — 진입 가능성 등급, 판단 근거 TOP 3(올림·내림), 60분 전 예측 채점</sub> |
+| <img src="docs/assets/screens/05-agent-compare.png" alt="에이전트 굴뚝 비교 답변"><br><sub>**에이전트 '모키'** — "㈜엔비텍코리아 1번 굴뚝 어제랑 비교해줘": 측정 물질 5개를 어제와 비교, 숫자는 표로 함께</sub> | <img src="docs/assets/screens/06-agent-report.png" alt="에이전트 운영 요약 보고서"><br><sub>**운영 요약 보고서** — "어제 운영 요약 보고서 만들어줘": 초과 굴뚝·수신률·최고값·다른 물질 초과, CSV·PDF로 받기</sub> |
+| <img src="docs/assets/screens/07-agent-report-pdf.png" alt="보고서 PDF 받기"><br><sub>**PDF로 받기** — 누르면 AI 요약을 붙여 PDF를 만든다</sub> | |
+
+📌 CCTV 라이브 탭 (송출 켠 상태에서)
 📌 Quick 운영 현황판 (역할별 KPI)
 📌 OpenSearch 운영 대시보드
 
