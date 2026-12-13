@@ -734,6 +734,8 @@ RDS 판정·에이전트 뷰 (읽기 전용 역할) ─────────�
 | <img src="docs/assets/screens/05-agent-compare.png" alt="에이전트 굴뚝 비교 답변"><br><sub>**에이전트 '모키'** — "㈜엔비텍코리아 1번 굴뚝 어제랑 비교해줘": 측정 물질 5개를 어제와 비교, 숫자는 표로 함께</sub> | <img src="docs/assets/screens/06-agent-report.png" alt="에이전트 운영 요약 보고서"><br><sub>**운영 요약 보고서** — "어제 운영 요약 보고서 만들어줘": 초과 굴뚝·수신률·최고값·다른 물질 초과, CSV·PDF로 받기</sub> |
 | <img src="docs/assets/screens/07-agent-report-pdf.png" alt="보고서 PDF 받기"><br><sub>**PDF로 받기** — 누르면 AI 요약을 붙여 PDF를 만든다</sub> | |
 
+📄 **받은 PDF 예시** — [전국 운영 요약 리포트 2026-12-12(토), 4쪽](docs/assets/report/daily-ops-report-2026-12-12.pdf): 기준 초과 굴뚝 108/2,933곳, 수신률 74.6%, 초과 상위 10곳의 하루 추이 그래프, 값이 빈 구간·굴뚝별 물질 상세 부록. 숫자·표·그래프는 코드가 만들고, "AI" 표시가 붙은 요약 한 단락만 Haiku가 씁니다.
+
 📌 CCTV 라이브 탭 (송출 켠 상태에서)
 📌 Quick 운영 현황판 (역할별 KPI)
 📌 OpenSearch 운영 대시보드
