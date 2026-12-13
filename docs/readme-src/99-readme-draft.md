@@ -516,19 +516,19 @@ RDS 판정·에이전트 뷰 (읽기 전용 역할) ─────────�
 
 **AWS (30여 개 서비스, Terraform 스택 16개)**
 
-| 분야 | 서비스 |
-|---|---|
-| 저장 | S3 (원본·EDA·추론·문서·로그·현황판·연기·상태 파일) |
-| 수집·예약 | Lambda (20여 개), EventBridge Scheduler, SQS (DLQ) |
-| 처리 | Glue (Spark 5.0·6.0, Data Catalog, 크롤러), Apache Iceberg, Athena, Step Functions |
-| ML | SageMaker (학습 잡, 서버리스 추론 엔드포인트) |
-| AI | Bedrock (Claude Haiku 4.5, Claude Sonnet 4.6, Titan Embeddings V2), Knowledge Bases, Guardrails |
-| 검색·로그 | OpenSearch Service 2.19, Data Firehose, CloudWatch (로그·알람·구독 필터) |
-| 서빙 | RDS PostgreSQL 16, EC2 Auto Scaling, ALB, ECR, CloudFront, Route 53, ACM, Cognito, IVS |
-| 운영 | Amazon Quick (SPICE), SNS, Budgets, Cost Explorer |
-| 네트워크·보안 | VPC (NAT·보안그룹·엔드포인트), IAM (최소 권한·GitHub OIDC), SSM Parameter Store, Secrets Manager, KMS |
+| 분야 | 아이콘 | 서비스 |
+|---|---|---|
+| 저장 | <img src="docs/assets/stack/aws/s3.svg" width="28" alt="Amazon S3" title="Amazon S3"> | S3 (원본·EDA·추론·문서·로그·현황판·연기·상태 파일) |
+| 수집·예약 | <img src="docs/assets/stack/aws/lambda.svg" width="28" alt="AWS Lambda" title="AWS Lambda"> <img src="docs/assets/stack/aws/eventbridge.svg" width="28" alt="Amazon EventBridge Scheduler" title="Amazon EventBridge Scheduler"> <img src="docs/assets/stack/aws/sqs.svg" width="28" alt="Amazon SQS" title="Amazon SQS"> | Lambda (20여 개), EventBridge Scheduler, SQS (DLQ) |
+| 처리 | <img src="docs/assets/stack/aws/glue.svg" width="28" alt="AWS Glue" title="AWS Glue"> <img src="docs/assets/stack/aws/athena.svg" width="28" alt="Amazon Athena" title="Amazon Athena"> <img src="docs/assets/stack/aws/step-functions.svg" width="28" alt="AWS Step Functions" title="AWS Step Functions"> | Glue (Spark 5.0·6.0, Data Catalog, 크롤러), Apache Iceberg, Athena, Step Functions |
+| ML | <img src="docs/assets/stack/aws/sagemaker.svg" width="28" alt="Amazon SageMaker" title="Amazon SageMaker"> | SageMaker (학습 잡, 서버리스 추론 엔드포인트) |
+| AI | <img src="docs/assets/stack/aws/bedrock.svg" width="28" alt="Amazon Bedrock" title="Amazon Bedrock"> | Bedrock (Claude Haiku 4.5, Claude Sonnet 4.6, Titan Embeddings V2), Knowledge Bases, Guardrails |
+| 검색·로그 | <img src="docs/assets/stack/aws/opensearch.svg" width="28" alt="Amazon OpenSearch Service" title="Amazon OpenSearch Service"> <img src="docs/assets/stack/aws/firehose.svg" width="28" alt="Amazon Data Firehose" title="Amazon Data Firehose"> <img src="docs/assets/stack/aws/cloudwatch.svg" width="28" alt="Amazon CloudWatch" title="Amazon CloudWatch"> | OpenSearch Service 2.19, Data Firehose, CloudWatch (로그·알람·구독 필터) |
+| 서빙 | <img src="docs/assets/stack/aws/rds.svg" width="28" alt="Amazon RDS" title="Amazon RDS"> <img src="docs/assets/stack/aws/ec2.svg" width="28" alt="Amazon EC2" title="Amazon EC2"> <img src="docs/assets/stack/aws/ec2-auto-scaling.svg" width="28" alt="EC2 Auto Scaling" title="EC2 Auto Scaling"> <img src="docs/assets/stack/aws/elb.svg" width="28" alt="Elastic Load Balancing" title="Elastic Load Balancing"> <img src="docs/assets/stack/aws/ecr.svg" width="28" alt="Amazon ECR" title="Amazon ECR"> <img src="docs/assets/stack/aws/cloudfront.svg" width="28" alt="Amazon CloudFront" title="Amazon CloudFront"> <img src="docs/assets/stack/aws/route53.svg" width="28" alt="Amazon Route 53" title="Amazon Route 53"> <img src="docs/assets/stack/aws/acm.svg" width="28" alt="AWS Certificate Manager" title="AWS Certificate Manager"> <img src="docs/assets/stack/aws/cognito.svg" width="28" alt="Amazon Cognito" title="Amazon Cognito"> <img src="docs/assets/stack/aws/waf.svg" width="28" alt="AWS WAF" title="AWS WAF"> <img src="docs/assets/stack/aws/ivs.svg" width="28" alt="Amazon IVS" title="Amazon IVS"> | RDS PostgreSQL 16, EC2 Auto Scaling, ALB, ECR, CloudFront, Route 53, ACM, Cognito, WAF, IVS |
+| 운영 | <img src="docs/assets/stack/aws/quicksight.svg" width="28" alt="Amazon Quick Sight" title="Amazon Quick Sight"> <img src="docs/assets/stack/aws/sns.svg" width="28" alt="Amazon SNS" title="Amazon SNS"> <img src="docs/assets/stack/aws/budgets.svg" width="28" alt="AWS Budgets" title="AWS Budgets"> <img src="docs/assets/stack/aws/cost-explorer.svg" width="28" alt="AWS Cost Explorer" title="AWS Cost Explorer"> | Amazon Quick (SPICE), SNS, Budgets, Cost Explorer |
+| 네트워크·보안 | <img src="docs/assets/stack/aws/vpc.svg" width="28" alt="Amazon VPC" title="Amazon VPC"> <img src="docs/assets/stack/aws/iam.svg" width="28" alt="AWS IAM" title="AWS IAM"> <img src="docs/assets/stack/aws/systems-manager.svg" width="28" alt="AWS Systems Manager" title="AWS Systems Manager"> <img src="docs/assets/stack/aws/secrets-manager.svg" width="28" alt="AWS Secrets Manager" title="AWS Secrets Manager"> <img src="docs/assets/stack/aws/kms.svg" width="28" alt="AWS KMS" title="AWS KMS"> | VPC (NAT·보안그룹·엔드포인트), IAM (최소 권한·GitHub OIDC), SSM Parameter Store, Secrets Manager, KMS |
 
-📌 AWS Architecture Icons 한 줄
+<sub>아이콘: <a href="https://aws.amazon.com/architecture/icons/">AWS Architecture Icons</a> (2025-07-31 패키지)</sub>
 
 **언어·데이터·ML**
 
