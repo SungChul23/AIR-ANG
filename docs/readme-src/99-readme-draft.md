@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/mascot.png" width="170" alt="Smokestack Guard 마스코트 — AI 태블릿을 든 굴뚝">
+  <img src="docs/assets/mascot.png" width="170" alt="Smokestack Guard 마스코트">
 </p>
 
 <h1 align="center">Smokestack Guard</h1>
@@ -309,6 +309,25 @@ EventBridge Scheduler (매시 20·50분)
 - **단계 사이엔 데이터 대신 S3 경로만** 넘깁니다(Step Functions 256KB 제한).
 - 호출 4개 순차 45~49초 → **6개 병렬 27~28초**. 규칙 v2로 "판단 보류"가 1,455 → 881로 줄었습니다.
 - **운영에서도 맞는가:** RDS 뷰가 판정 옆에 30·60분 뒤 실제 값을 붙입니다. 학습 라벨과 같은 정의라 운영 성능을 그대로 잽니다.
+
+**왜 그렇게 예측했나 — SHAP 판단 근거 (XAI)**
+
+멘토링(11-26)에서 "확률 하나로는 관제 담당자가 믿고 움직이기 어렵다"는 피드백을 받고, 예측마다 근거를 붙였습니다(#98).
+
+```
+③ invoke  SageMaker 추론 코드가 예측과 같은 호출에서 SHAP 계산 (트리 모델 전용, 정확한 TreeSHAP)
+           CatBoost ShapValues · XGBoost pred_contribs · LightGBM pred_contrib
+           → 피처 22개 기여도 중 절댓값 상위 3개, 부호 유지 (+ 출발점 base_value, 합계 raw_margin)
+⑤ save    RDS ml.explanation (순위·피처·그때 값·기여도·단위)
+   API    /api/forecasts → shap_top3
+   화면   "판단 근거 TOP 3" — 올림▲(진입 쪽) / 내림▼, 기여도 크기만큼 막대
+   에이전트 같은 값을 한국어 문장으로 — "90% 위험선까지 여유 2.3%p(진입 점수를 높임)"
+```
+
+- **단위를 숨기지 않았습니다.** 분류 모델의 SHAP 기여도는 확률(%p)이 아니라 log-odds입니다. 응답에 `contribution_unit`(`log_odds`·`delta_pct`·`ratio_pct`)을 같이 실어, 화면은 숫자 대신 방향과 상대 크기만 보여 주고 "확률을 몇 %p 올렸다"고 쓰지 않습니다.
+- **근거를 지어내지 않습니다.** SHAP 구현을 정하지 않은 모델(RandomForest 등)은 빈 값으로 둡니다. 판단 보류나 이미 90% 이상이라 점수가 없는 굴뚝도 근거가 없습니다.
+- 피처 이름은 사람이 읽는 말로 바꿔 보여 줍니다: `headroom_pct` → "위험선(90%)까지 남은 폭", `ratio_rolling_max_3h` → "최근 3시간 최고".
+- 화면 예시는 [10. 화면](#10-화면)의 "AI 사전 예측 상세"입니다(㈜엔비텍코리아: 남은 폭 2.3%p ▲, 최근 3시간 최고 88.2% ▲, 지금 비율 87.7% ▲).
 
 ### 5. 서빙 — 결과를 보이게
 
