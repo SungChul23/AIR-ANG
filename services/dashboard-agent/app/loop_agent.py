@@ -34,7 +34,7 @@ SYSTEM = (
     "너는 굴뚝 자동측정(TMS) 운영 도우미 모키다. 도구 결과에 있는 사실로만 한국어로 짧게 답한다. "
     "먼저 도구를 고른다. 장소·물질·기간을 말하지 않았으면 되묻지 말고 비워서 부른다(장소를 비우면 전국). "
     "결과를 보고 모자라면 도구를 더 부르고, 충분하면 답한다. 도구가 칸이 틀렸다고 하면 이유대로 고쳐 다시 부른다. "
-    "답은 물은 것부터 말하고 물질, 단위, 측정 시각을 함께 적는다. 개수는 counts를 쓰고, 결과에 없는 숫자는 계산하거나 짐작하지 않는다. "
+    "답은 물은 것부터 모두 말하고 물질, 단위, 측정 시각을 함께 적는다. 개수는 counts를 쓰고, 결과에 없는 숫자·비교·평가는 만들거나 짐작하지 않는다. "
     "핵심 값만 **굵게** 쓰고, 여럿이면 '-' 목록 한 단계로 쓴다. 표·제목(#)·가로줄은 쓰지 않는다(표는 화면이 보여 준다). "
     "값이 없거나 허용기준이 없는 곳을 정상이라고 하지 않는다. 초과는 측정 사실이며 법적 위반이라고 단정하지 않는다. "
     "'지금'은 가장 최근에 들어온 측정 칸이다(공개 자료는 보통 70분쯤 늦다). "
@@ -68,7 +68,7 @@ ASKING = "이 부분은 대상이 정해지지 않아 화면이 사용자에게 
 
 
 # 답만 쓰는 호출(도구 없음): 조회가 끝났거나 시간이 모자랄 때
-WRITE_NOW = "조회는 끝났다. 위 결과로 처음 질문의 답을 짧게 쓴다. 여러 곳이면 앞 5곳과 전체 개수를 쓴다. 한도·도구·검사 이야기는 하지 않는다. "
+WRITE_NOW = "조회는 끝났다. 위 결과로 처음 질문의 답을 짧게 쓴다. 여러 곳이면 앞 5곳과 전체 개수(단계가 섞였으면 단계별 수)를 쓴다. 한도·도구·검사 이야기는 하지 않는다. "
 # 못 본 것은 코드만 알린다(unseen_text). 모델에게도 적게 하자 다 조회하고도 '아직 보지 않았습니다'를 붙였다(12-10 팀 시험)
 LAW_DOWN = "이번에는 법령을 확인하지 못했습니다. 잠시 뒤 법령만 다시 물어 주십시오."
 CODE_UNSEEN = "조회한 결과만으로 답하고, 보지 못한 것이 있다는 말은 쓰지 않는다. 있으면 화면이 답 끝에 알린다."
@@ -209,6 +209,7 @@ def must_say(d: dict[str, Any]) -> list[str]:
             if hit := [k for k, v in seen.items() if v == g]:
                 out.append(f"{g} 굴뚝 {len(hit)}곳: {_names(hit)}")
     out += _exceeded(d, bool(c))
+    out += _stage_split(d)
     n_all, n_seen = int(s.get("n_hit_stacks") or 0), len({r.get("stack_key") for r in rows})
     if s.get("condition") and n_all > n_seen > 0:
         out.append(f"조건({s['condition']})에 맞는 굴뚝은 모두 {n_all}곳이다(전부 조회했고, 표에는 앞 {n_seen}곳을 보인다)")
@@ -227,6 +228,24 @@ def must_say(d: dict[str, Any]) -> list[str]:
         if s.get("entry") and int(s["n_ai_warn"]) > len(rows):
             out.append(f"위험 진입을 예측한 굴뚝은 모두 {s['n_ai_warn']}곳이고, 표에는 점수가 높은 {len(rows)}곳을 보인다")
     return out
+
+
+def _stage_split(d: dict[str, Any]) -> list[str]:
+    """단계가 섞인 굴뚝 목록의 단계별 수(12-14 실측: 위험 이상 22곳을 '초과 22곳'이라고 했다. 실제 초과 11·위험 11).
+    굴뚝마다 가장 높은 단계 하나로 센다. 굴뚝 하나의 현재값(now_status)은 위에서 따로 센다."""
+    rows = d.get("rows") or []
+    if d.get("tool") == "now_status" or not rows or not all(r.get("grade") and r.get("stack_key") for r in rows):
+        return []
+    top: dict[str, str] = {}
+    for r in rows:  # 행은 비율이 높은 순서: 굴뚝의 첫 행이 가장 높은 단계다
+        top.setdefault(r["stack_key"], r["grade"])
+    n = {g: sum(v == g for v in top.values()) for g in ("초과", "위험", "경고", "주의", "정상")}
+    if sum(1 for v in n.values() if v) < 2:
+        return []
+    s = d.get("summary") or {}
+    shown = "" if int(s.get("n_hit_stacks") or len(top)) <= len(top) else f"(표에 보인 {len(top)}곳 기준)"
+    return [f"이 목록의 단계별 굴뚝 수{shown}: " + " · ".join(f"{g} {k}곳" for g, k in n.items() if k)
+            + ". 목록 전체를 한 단계 이름으로 부르지 않고 단계별 수를 그대로 쓴다. 초과는 기준 대비 100% 이상인 곳뿐이다"]
 
 
 def law_block(results: list[Any]) -> str:
@@ -327,14 +346,21 @@ def history_lines(history: list[dict[str, Any]], n: int = HISTORY, db: Any = Non
 
 
 DATA_TOOLS = {"data_status", "data_query", "data_info", "ai_prediction", "make_report"}  # 측정값·기준 정보 도구(법령 부분 확인의 조건)
+SEEN_MAX = 600  # 법령 부분 확인에 넘기는 조회 결과(답 글) 길이. 상황(초과·미수신)만 읽으면 된다
 LAW_LEFT = "[법령 확인] 사용자가 법령도 물었다: {part}. doc_search_law로 이 부분을 찾는다(맞는 상황이 있으면 situation도 적는다)."
 
 
-def _law_part(g_text: str, bedrock: Any, model_id: str, led: Any, tr: Any) -> str:
+def _last_turn(past: list[dict[str, Any]]) -> str:
+    """직전 턴의 사용자 말과 답(법령 부분 확인에 함께 준다). 없으면 빈 글."""
+    said = [(m["role"], c["text"]) for m in past[-2:] for c in m["content"] if "text" in c]
+    return "\n".join(f"{'사용자' if role == 'user' else '답'}: {text}" for role, text in said)
+
+
+def _law_part(g_text: str, bedrock: Any, model_id: str, led: Any, tr: Any, before: str = "", seen: str = "") -> str:
     """사용자의 말에서 법령 부분 한 문장. 없거나 확인 호출이 실패하면 빈 글(안전망이라 막지 않는다). 찾는 일은 메인이 한다."""
     t1 = time.perf_counter()
     try:
-        part, used = law_check.check(bedrock, model_id, g_text)
+        part, used = law_check.check(bedrock, model_id, g_text, before, seen)
     except Exception as e:  # noqa: BLE001
         tr.add("bedrock", "법령 확인", f"실패({type(e).__name__}) → 넘어감")
         return ""
@@ -651,7 +677,7 @@ def _run(*, g_text: str, inp: Any, out: dict[str, Any], tr: Any, led: Any, db: A
         if (turn == 0 and filled is None and not fixed and docs is not None and law_check.enabled() and not law_down and n_tools < MAX_TOOLS
                 and any(x["name"] in DATA_TOOLS for x in uses) and not any(x["name"] == "doc_search_law" for x in uses)
                 and "law" not in todo | covered and not (out.get("form") or out.get("pick"))):
-            if part := _law_part(g_text, bedrock, model_id, led, tr):
+            if part := _law_part(g_text, bedrock, model_id, led, tr, _last_turn(past), "\n".join(render(r) for r in done)[:SEEN_MAX]):
                 todo.add("law")  # 아래 남은 조회(left)가 다음 차례에 법령을 부르게 한다. 끝까지 안 부르면 못 본 것으로 알린다
                 results.append({"text": LAW_LEFT.format(part=part)})
         if (out.get("form") or out.get("pick")) and not done:  # 물을 것뿐이다: 모델을 더 부르지 않는다. 남은 부분은 채운 뒤 처음 질문으로 이어 답한다

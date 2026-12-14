@@ -1000,7 +1000,7 @@ def test_law_part_the_model_skipped_is_left_for_the_model_to_search(pgdb, loop_o
     law = _tu("doc_search_law", 2, question="몇 시간 넘으면 벌금", situation=["exceed"])
     bd = Fake([NOW_Q], [_tu("law_part", has=True, part="몇 시간 넘으면 벌금을 내는지")], [law], [SAID])
     out = _ask_law(pgdb, bd, "가나에너지 1번 지금 값이랑 몇 시간 넘으면 벌금이야?", docs)
-    assert len(_checks(bd)) == 1 and _checks(bd)[0]["messages"][0]["content"][0]["text"] == "가나에너지 1번 지금 값이랑 몇 시간 넘으면 벌금이야?"
+    assert len(_checks(bd)) == 1 and _checks(bd)[0]["messages"][0]["content"][0]["text"].endswith("[지금 말]\n가나에너지 1번 지금 값이랑 몇 시간 넘으면 벌금이야?")
     told = str(bd.seen[2]["messages"])
     assert loop_agent.LAW_LEFT.format(part="몇 시간 넘으면 벌금을 내는지") in told and "[아직 조회하지 않은 것]" in told
     assert bd.seen[2]["toolConfig"]["toolChoice"] == {"any": {}}  # 법령을 부르기 전에는 답하지 않는다
@@ -1062,6 +1062,84 @@ def test_law_search_failing_after_the_check_keeps_the_measured_part(pgdb, loop_o
     assert "40.0%" in out["text"] and out["text"].count(loop_agent.LAW_DOWN) == 1 and "과태료" not in out["text"]
 
 
+def test_a_yes_to_the_offered_law_carries_the_previous_turn_to_the_check(pgdb, loop_on, monkeypatch):
+    """12-14 운영: '초과했는데 어떻게 해야해?' → 답이 '어떤 조치를 해야 하는지 알고 싶으신가요?' → '응'. 확인이 '응'만 보고 없다고 해 할 일을 기억으로 썼다."""
+    monkeypatch.setenv("LAW_CHECK", "1")
+    docs = _SeenDocs()
+    law = _tu("doc_search_law", 2, question="배출허용기준 초과 시 해야 할 일", situation=["exceed"])
+    bd = Fake([NOW_Q], [_tu("law_part", has=True, part="NOx 초과 때 해야 할 조치")], [law], [SAID])
+    h = [{"q": "가나에너지 1번 값이 이런데 어떻게 해야해?", "result": "NOx가 초과했습니다. 구체적으로 어떤 조치를 해야 하는지 알고 싶으신가요?"}]
+    out = ask(AskInput(message="응", sub="t", history=h), db=PsycopgDb(pgdb.conn), bedrock=bd, now=NOW, favorites=[], guardrail=None, docs=docs)
+    sent = _checks(bd)[0]["messages"][0]["content"][0]["text"]
+    assert sent.startswith("[앞 대화]\n사용자: 가나에너지 1번 값이 이런데 어떻게 해야해?\n답: ") and "알고 싶으신가요?" in sent and sent.endswith("[지금 말]\n응")
+    assert "[조회 결과]" in sent and sent.index("[앞 대화]") < sent.index("[조회 결과]") < sent.index("[지금 말]")
+    assert loop_agent.LAW_LEFT.format(part="NOx 초과 때 해야 할 조치") in str(bd.seen[2]["messages"])
+    assert docs.asked == ["배출허용기준 초과 시 해야 할 일"] and "명령을 받습니다. [1]" in out["text"]
+
+
+def test_the_check_reads_the_situation_from_the_lookup(pgdb, loop_on, monkeypatch):
+    """12-14 실측: '…굴뚝 값이 이런데 어떻게 해야해?'의 초과는 말이 아니라 조회 결과에 있다. 확인이 결과를 보지 못해 '없음'이라 했다."""
+    monkeypatch.setenv("LAW_CHECK", "1")
+    bd = Fake([NOW_Q], [_tu("law_part", has=False, part="")], [SAID])
+    _ask_law(pgdb, bd, "가나에너지 1번 값이 이런데 어떻게 해야해?", _SeenDocs())
+    sent = _checks(bd)[0]["messages"][0]["content"][0]["text"]
+    assert sent.startswith("[조회 결과]\n") and "가나에너지" in sent.split("[지금 말]")[0] and sent.endswith("[지금 말]\n가나에너지 1번 값이 이런데 어떻게 해야해?")
+    assert "40.0%" in sent and "background" not in sent and "[앞 대화]" not in sent and len(sent.split("[지금 말]")[0]) <= loop_agent.SEEN_MAX + 20
+
+
+def test_law_question_is_defined_once_for_the_model_and_the_check():
+    """법령 질문의 정의는 한 곳(app/law_check). 운영 메인(app/loop_tools의 doc_search_law)·옛 경로 규칙 5(app/prompt)·확인이 같은 글을 쓴다(12-14)."""
+    from app import law_check, loop_tools
+    from app.prompt import SYSTEM as OLD
+
+    law = next(t["toolSpec"]["description"] for t in loop_tools.tool_specs() if t["toolSpec"]["name"] == "doc_search_law")
+    assert law_check.LAW_USE in law and law_check.LAW_USE in law_check.SYSTEM
+    for d in (law_check.LAW_ASKS, law_check.LAW_SITUATION):
+        assert d in OLD
+    assert law_check.LAW_SITUATION in law_check.SYSTEM
+
+
+def test_the_lookup_only_explains_pointing_words_not_the_question():
+    """12-14 2·3회차: '포항시에 주의 이상인 굴뚝 있어?'·'내 사업장 중에 기준 넘은 곳 있어?'에서 결과의 초과만 보고 '법령 있음'이라 했다."""
+    from app import law_check
+
+    assert "기준 넘은 곳" in law_check.SYSTEM.split("법령 부분이 아닌 것:")[1].split("\n")[0]
+    assert "초과·미수신이 있다는 것만으로는 법령 부분이 아니다" in law_check.SYSTEM
+    assert "앞 답이 조치·처분·의무를 알려 줄지 물었을 때만" in law_check.SYSTEM
+
+
+def test_exceeded_words_mean_only_the_exceed_stage():
+    """12-14 3회차: 'exceeding'·'기준 넘은'을 위험 이상(90%)으로 조회하고 22곳을 '초과 22곳'이라 했다."""
+    from app import loop_tools
+
+    q = next(t["toolSpec"]["description"] for t in loop_tools.tool_specs() if t["toolSpec"]["name"] == "data_query")
+    assert "'지금 초과한·기준 넘은 곳'은 latest_ratio에 stage=초과만, 가까운 곳까지 물으면 stage=위험 이상" in q
+    assert "%" not in q.split("기준 넘은 곳")[1].split("위험 이상")[0]  # 도구 설명의 숫자는 답 검사가 '아는 사실'로 본다(no_lookup의 지어낸 '90%'가 통과했다)
+    assert "'넘었거나 가까운 곳'은 stage=위험 이상" not in q
+
+
+def test_answer_boundaries_live_where_the_model_reads_them():
+    """12-14 프롬프트 검사: 법령·할 일은 법령 결과로만(C1·S1), 결과로 가를 수 없는 평가 금지(C6·R4), 물은 것 모두(C3), 단계가 섞이면 단계별 수(S4)."""
+    from app import loop_tools
+
+    law = next(t["toolSpec"]["description"] for t in loop_tools.tool_specs() if t["toolSpec"]["name"] == "doc_search_law")
+    assert "답 글에는 법령·해야 할 일을 쓰지 않는다" in law
+    assert "물은 것부터 모두 말하고" in loop_agent.SYSTEM and "결과에 없는 숫자·비교·평가는 만들거나 짐작하지 않는다" in loop_agent.SYSTEM
+    assert "단계가 섞였으면 단계별 수" in loop_agent.WRITE_NOW
+
+
+def test_a_mixed_stage_list_is_counted_by_stage():
+    rows = [{"stack_key": k, "grade": g, "subject": k} for k, g in
+            [("a|1", "초과"), ("a|1", "위험"), ("b|2", "초과"), ("c|3", "위험"), ("d|4", "위험")]]
+    said = loop_agent.must_say({"tool": "compose", "rows": rows, "summary": {"n_hit_stacks": 4}})
+    assert any(x.startswith("이 목록의 단계별 굴뚝 수: 초과 2곳 · 위험 2곳.") for x in said)
+    said = loop_agent.must_say({"tool": "compose", "rows": rows, "summary": {"n_hit_stacks": 22}})
+    assert any("(표에 보인 4곳 기준)" in x for x in said)
+    one = [{"stack_key": "a|1", "grade": "초과", "subject": "a"}, {"stack_key": "b|2", "grade": "초과", "subject": "b"}]
+    assert not any("단계별" in x for x in loop_agent.must_say({"tool": "compose", "rows": one, "summary": {}}))  # 한 단계뿐이면 붙이지 않는다
+    assert not any("단계별" in x for x in loop_agent.must_say({"tool": "compose", "rows": [{"item": "nox"}], "summary": {}}))  # 단계 없는 결과
+
+
 def test_check_reads_only_the_forced_tool():
     from app import law_check
 
@@ -1077,6 +1155,7 @@ def test_check_reads_only_the_forced_tool():
     assert law_check.check(One({"has": True, "part": ""}), "m", "지금 값과 벌금")[0] == "지금 값과 벌금"  # 부분을 비우면 질문 전체로 찾는다
     assert law_check.check(One({"has": "true", "part": "벌금"}), "m", "q")[0] == ""  # 참·거짓이 아니면 없는 것으로 본다
     assert law_check.check(One({}), "m", "q")[0] == ""
+    assert law_check.check(One({"has": True, "part": ""}), "m", "응", before="사용자: 어떻게 해야해?\n답: 알고 싶으신가요?")[0] == "응"  # 앞 대화는 판단에만 쓰고 찾을 말로 돌려주지 않는다
 
 
 def test_flow_ends_with_one_summary_line(pgdb, loop_on):

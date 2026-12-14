@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from app.law_check import LAW_USE  # 법령 질문의 정의는 한 곳
 from app.law_situations import SANCTIONS, map_mode, menu, situation_names
 from app.tools.core import ALL_ITEMS
 
@@ -91,14 +92,14 @@ TOOLS: list[tuple[str, str, dict[str, Any], list[str]]] = [
     ("data_query",
      "실측 자료를 기간·장소·지표로 집계한다. 순위, 조건에 맞는 곳, 몇 곳·몇 번, 추이, 지역별 묶기, 두 시점 비교에 쓴다. "
      "장소 칸(target·name_contains·region·favorites)은 하나만 쓰고, 모두 비우면 전국이다. "
-     "'지금 초과한 곳'은 latest_ratio에 stage=초과, '넘었거나 가까운 곳'은 stage=위험 이상, '어제 초과한 곳'·'경고 몇 번'은 events에 stage다. '가장 높은 곳'은 ratio 지표로 본다(허용기준이 굴뚝마다 다르다). "
+     "'지금 초과한·기준 넘은 곳'은 latest_ratio에 stage=초과만, 가까운 곳까지 물으면 stage=위험 이상, '어제 초과한 곳'·'경고 몇 번'은 events에 stage다. '가장 높은 곳'은 ratio 지표로 본다(허용기준이 굴뚝마다 다르다). "
      "한 곳의 현재는 data_status, 앞으로 넘을 곳은 ai_prediction이다. 두 장소 비교는 장소마다 한 번씩 부른다. "
      "\n"
      '예: 일주일 동안 경기도에서 초과가 잦은 굴뚝 5곳 → {"region":"경기도","period":"week","metric":"events","stage":"초과","limit":5}\n'
      '예: 지금 정상인 굴뚝 → {"metric":"latest_ratio","stage":"정상"}\n'
      '예: 가나에너지 1번 굴뚝 3일 NOx 추이 → {"target":"가나에너지 1번 굴뚝","item":"nox","last_hours":72,"metric":"avg_ratio","by":"time"}',
      {"asked": {"type": "array", "items": {"type": "string", "enum": list(ASKED)}, "maxItems": len(ASKED),
-                "description": "함께 물은 것 모두. trend=추이, info=사업장 정보, prediction=예측, law=법령·벌금, report=보고서. 없으면 []."},
+                "description": "이 호출 말고 따로 함께 물은 것만. trend=추이, info=사업장 정보, prediction=예측, law=법령·벌금, report=보고서. 없으면 []."},
       "metric": _s("*_ratio=허용기준 대비 %, *_value=농도(latest=최신 칸, avg=평균, max=최고, lowest=최저). stage_count=단계별 굴뚝 수. "
                    "events=stage나 %에 든 횟수·칸 수·지속 시간(비우면 초과), events_new=기간에 새로 초과한 곳. missing=값이 끊긴 횟수·빈 칸·비율·가장 긴 구간. "
                    "change=기간 처음과 끝의 차이, surge=급등해 지금도 높은 곳('상승 조짐'). needs_check=지금 확인할 굴뚝(실측 위험 이상과 AI 사전 예측).", list(METRICS)),
@@ -135,7 +136,7 @@ TOOLS: list[tuple[str, str, dict[str, Any], list[str]]] = [
       "period": _s("history·check의 기간. 비우면 오늘.", PERIODS[1:])}, []),
     ("doc_search_law",
      "대기환경보전법령과 굴뚝 자동측정기기 업무편람에서 근거를 찾아 요약과 출처를 돌려준다. "
-     "벌금·과태료·부과금, 개선명령, 위반 여부, 신고 기한, 측정기기 관리 의무, 초과했을 때 해야 할 일처럼 법이 정한 것을 물을 때 쓴다. 측정값과 함께 물으면 data 도구와 같이 부른다. "
+     f"{LAW_USE}을 물을 때 쓴다. 측정값과 함께 물으면 data 도구와 같이 부른다. 결과는 화면이 답 아래에 붙이므로 답 글에는 법령·해야 할 일을 쓰지 않는다. "
      "법령·고시·규정에 적힌 내용(조문·별표)과 '꼭 해야 하나'처럼 의무를 묻는 말도 여기다. 서비스 화면의 말뜻은 service_guide를 쓰고, 둘 다 물으면 같이 부른다.",
      {"question": _s("사용자가 물은 법령 부분을 한 문장으로. 사용자가 묻지 않은 것(기한·금액 등)을 더하지 않는다. '그럼 과태료는?'처럼 줄인 말은 앞 대화의 주제를 넣어 풀어 쓴다."),
       "situation": _SITUATION,
