@@ -259,8 +259,8 @@ def _stage(a: dict[str, Any]) -> dict[str, Any]:
 
 def _fit(a: dict[str, Any]) -> None:
     """지표와 맞지 않는 칸은 이유를 돌려준다(말없이 버리지 않는다)."""
-    if a.get("stage") and a["metric"] in ("latest_ratio", "stage_count"):  # 지금 그 단계인 곳: 견주면 두 시점의 단계별 수, 아니면 목록(수도 함께)
-        a["metric"] = "stage_count" if a.get("compare_to") else "latest_ratio"
+    if a.get("stage") and a["metric"] in ("latest_ratio", "stage_count"):  # 지금 그 단계인 곳: 견주면 두 시점의 단계별 수, 장소로 묶은 수는 장소별 수, 아니면 목록(수도 함께)
+        a["metric"] = "stage_count" if a.get("compare_to") or a["metric"] == "stage_count" and a.get("by") in ("site", "sido", "sigungu") else "latest_ratio"
     m, by = a["metric"], a.get("by", "")
     cond = [k for k in ("stage", "at_least_pct", "below_pct") if a.get(k) is not None]
     if cond and not (m.endswith("_ratio") or m == "events" or m in ("stage_count", "surge") and cond == ["stage"]):

@@ -249,6 +249,22 @@ def test_stage_filter_counts_and_missing(pgdb):
     assert [(x["g0"], x["at"].strftime("%H:%M")) for x in r.rows] == [("가나에너지(주) 굴뚝 1", "12:30")]
 
 
+def test_stage_count_by_place_stays_a_count(pgdb):
+    """'시군구별 위험 이상 굴뚝 수'는 장소별 최고값이 아니라 장소별 수다(12-14 G23). 장소별 수를 더하면 전체 단계별 수·목록 수와 같다."""
+    assert loop_tools.inner_calls("data_query", {"metric": "stage_count", "stage": "위험 이상", "by": "sigungu"})[0][0] == "stages"
+    whole = ask_data(pgdb, metric="stage_count").summary
+    for stage, pick in (("주의 이상", ("초과", "위험", "경고", "주의")), ("위험", ("위험",))):
+        want = sum(whole[f"n_{s}"] for s in pick)
+        for by in ("site", "sido", "sigungu"):
+            r = ask_data(pgdb, metric="stage_count", stage=stage, by=by)
+            assert sum(x["n_hit"] for x in r.rows) == r.summary["n_hit_stacks"] == want, (stage, by)
+            assert all(x["n_hit"] > 0 for x in r.rows) and f"{want}곳" in r.summary["line"]
+        listed = call(pgdb, "stages", {"scope": "national", "items": list(ALL_ITEMS), "grade": stage.removesuffix(" 이상"), "or_above": stage.endswith("이상")})
+        assert listed.summary["n_hit_stacks"] == len(listed.rows) == want, stage  # 목록도 '이상'을 지킨다
+    r = ask_data(pgdb, metric="stage_count", stage="위험 이상", by="sigungu")
+    assert [(x["place"], x["n_hit"]) for x in r.rows] == [("경기도 화성시", 1)]
+
+
 def test_exactly_100_is_an_exceedance(pgdb):
     """경계(12-10 결정): 정확히 100%도 초과(E 규칙·A 집계·화면과 같다). 기준을 0.6배로 가정하면 다라화학 60%가 정확히 100%가 된다."""
     base = {"scope": "national", "items": ["nox"], "metric": "ratio", "agg": "latest", "by": "stack", "period": "latest", "limit_scale": 0.6}

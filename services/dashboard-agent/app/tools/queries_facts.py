@@ -356,8 +356,10 @@ def stages(db: Db, scope: Scope, items: list[str], period: Period, as_of: dateti
     """단계별 굴뚝 수(두 시점 비교 가능), 또는 정상·값 없음·'몇 % 미만이던' 굴뚝 목록."""
     meta = _meta(items, period, as_of)
     rows = stack_stages(db, scope, items, period, peak=below is not None)
+    if stage and by and not period_b:
+        return _stage_by_place(rows, scope, items, meta, by, stage, or_above)
     if (stage or below is not None) and not period_b:
-        return _stage_list(rows, scope, items, period, meta, stage, below, sort, top_n)
+        return _stage_list(rows, scope, items, period, meta, stage, or_above, below, sort, top_n)
     old = stack_stages(db, scope, items, period_b, peak=False) if period_b else []
 
     def count(rs: list[dict]) -> dict[str, dict[str, int]]:
@@ -394,7 +396,28 @@ def stages(db: Db, scope: Scope, items: list[str], period: Period, as_of: dateti
     return ToolResult("stages", "ok" if rows else "empty", f"{scope.label} 단계별 굴뚝 수", cols, out, {**summary, "line": line}, meta, notices=[STAGE_NOTE])
 
 
-def _stage_list(rows: list[dict], scope: Scope, items: list[str], period: Period, meta: Meta, stage: str | None, below: float | None, sort: str, top_n: int | None) -> ToolResult:
+def _stage_by_place(rows: list[dict], scope: Scope, items: list[str], meta: Meta, by: str, stage: str, or_above: bool) -> ToolResult:
+    """장소별로 그 단계(이상)인 굴뚝 수. 굴뚝마다 가장 높은 단계 하나로 세므로 장소별 수를 더하면 전체 수와 같다."""
+    pick = STAGES[: STAGES.index(stage) + 1] if or_above else (stage,)
+    label = f"{stage}{' 이상' if or_above else ''}"
+    got: dict[str, dict[str, int]] = defaultdict(lambda: dict.fromkeys(pick, 0))
+    for r in rows:
+        if r["stage"] in pick:
+            got[PLACES[by][1](r)][r["stage"]] += 1
+    rank = sorted(got, key=lambda k: (-sum(got[k].values()), *(-got[k][s] for s in pick), k))
+    n_hit = sum(sum(v.values()) for v in got.values())
+    out = [{"place": k, "n_hit": sum(got[k].values()), **{f"s{STAGES.index(s)}": got[k][s] for s in pick}} for k in rank[:MAX_ROWS]]
+    cols = [col("place", PLACES[by][0]), col("n_hit", label, "곳"), *([col(f"s{STAGES.index(s)}", s, "곳") for s in pick] if len(pick) > 1 else [])]
+    each = " · ".join(f"{k} {sum(got[k].values())}곳" + (f"({'·'.join(f'{s} {got[k][s]}' for s in pick if got[k][s])})" if len(pick) > 1 else "") for k in rank[:MAX_ROWS])
+    line = f"굴뚝 {len(rows)}곳 중 {label}인 곳은 {n_hit}곳" + (f"이고, {PLACES[by][0]}별로 {each}입니다." if n_hit else "입니다.")
+    if len(rank) > MAX_ROWS:
+        line += f" 표는 많은 순서로 앞 {MAX_ROWS}곳만 보입니다(전체 {len(rank)}곳)."
+    summary = {"line": line, "n_stacks": len(rows), "n_hit_stacks": n_hit, "n_places": len(rank), "n_rows_total": len(rank),
+               **{f"n_{s}": sum(v[s] for v in got.values()) for s in pick}}
+    return ToolResult("stages", "ok" if n_hit else "empty", f"{scope.label} {_items_label(items)} {PLACES[by][0]}별 {label} 굴뚝 수", cols, out, summary, meta, notices=[STAGE_NOTE])
+
+
+def _stage_list(rows: list[dict], scope: Scope, items: list[str], period: Period, meta: Meta, stage: str | None, or_above: bool, below: float | None, sort: str, top_n: int | None) -> ToolResult:
     if below is not None:
         hit = [r for r in rows if r["ratio"] is not None and r["ratio"] < below and r["n_known"] == r["n_items"]]
         part = sum(1 for r in rows if r["ratio"] is not None and r["ratio"] < below and r["n_known"] < r["n_items"])
@@ -403,8 +426,9 @@ def _stage_list(rows: list[dict], scope: Scope, items: list[str], period: Period
         rest = f"{below:g}% 이상이 있던 곳 {over}곳, 일부 물질의 값이 없어 뺀 곳 {part}곳, 값이 없는 곳 {sum(1 for r in rows if r['ratio'] is None)}곳"
         note = "정상으로 측정된 칸만 봤습니다. 기간 중 값이 빈 칸의 상태는 알 수 없습니다."
     else:
-        hit, label = [r for r in rows if r["stage"] == stage], str(stage)
-        rest = ", ".join(f"{s} {n}곳" for s in STAGES if s != stage and (n := sum(1 for r in rows if r["stage"] == s)))
+        pick = STAGES[: STAGES.index(str(stage)) + 1] if or_above else (stage,)
+        hit, label = [r for r in rows if r["stage"] in pick], f"{stage}{' 이상' if or_above else ''}"
+        rest = ", ".join(f"{s} {n}곳" for s in STAGES if s not in pick and (n := sum(1 for r in rows if r["stage"] == s)))
         note = STAGE_NOTE
     hit.sort(key=lambda r: ((r["ratio"] is None), (r["ratio"] or 0) * (1 if sort == "low" else -1), r["stack_key"]))
     out = [{"place": _name(r), "stack_key": r["stack_key"], "site_id": r["site_id"], "stage": r["stage"], "top_item": ITEM_LABEL.get(r["top_item"] or ""), "ratio": _pct(r["ratio"]),
@@ -414,7 +438,7 @@ def _stage_list(rows: list[dict], scope: Scope, items: list[str], period: Period
         cols.append(col("unknown", "값이나 기준이 없는 물질"))
     summary = {"line": f"굴뚝 {len(rows)}곳 중 {label}인 곳은 {len(hit)}곳입니다. 나머지는 {rest or '없습니다'}.", "n_stacks": len(rows), "n_hit_stacks": len(hit), "n_hit_sites": len({r["site_id"] for r in hit}),
                "n_rows_total": len(hit)}
-    if stage in STAGES[1:4]:  # 이 목록에 없는 더 높은 단계(12-10: 위험만 보고 99.4%를 '가장 초과한 곳'이라고 했다)
+    if stage in STAGES[1:4] and not or_above:  # 이 목록에 없는 더 높은 단계(12-10: 위험만 보고 99.4%를 '가장 초과한 곳'이라고 했다)
         summary["higher"] = {s: n for s in STAGES[: STAGES.index(stage)] if (n := sum(1 for r in rows if r["stage"] == s))}
     return ToolResult("stages", "ok" if hit else "empty", f"{scope.label} {_items_label(items)} {label} 굴뚝", cols, out, summary, meta, notices=[note])
 
