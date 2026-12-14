@@ -100,8 +100,8 @@ TOOLS: list[tuple[str, str, dict[str, Any], list[str]]] = [
      '예: 가나에너지 1번 굴뚝 3일 NOx 추이 → {"target":"가나에너지 1번 굴뚝","item":"nox","last_hours":72,"metric":"avg_ratio","by":"time"}',
      {"asked": {"type": "array", "items": {"type": "string", "enum": list(ASKED)}, "maxItems": len(ASKED),
                 "description": "이 호출 말고 따로 함께 물은 것만. trend=추이, info=사업장 정보, prediction=예측, law=법령·벌금, report=보고서. 없으면 []."},
-      "metric": _s("*_ratio=허용기준 대비 %, *_value=농도. latest=지금 한 칸(기간을 받지 않는다), avg=기간 평균, max=기간 중 가장 높던 칸('한 번이라도 X'·'한 번도 X 안 한'은 max), lowest=기간 최저. stage_count=단계별 굴뚝 수. "
-                   "events=stage나 %에 든 횟수·칸 수·지속 시간(비우면 초과), events_new=기간에 새로 초과한 곳. missing=수신('데이터 얼마나 들어왔어')과 값이 빈 칸: 끊긴 횟수·빈 칸 수·비율·가장 긴 구간. 빈 칸에는 이유(상태)가 붙는다: 가동중지·점검중·보수중·미수신·확인중·미측정. "
+      "metric": _s("*_ratio=허용기준 대비 %, *_value=농도. latest=지금 한 칸(기간을 받지 않는다), avg=기간 평균, max=기간 중 가장 높던 칸('한 번이라도 X'·'한 번도 X 안 한'은 max), lowest=기간 최저. stage_count=지금 한 칸의 단계별 굴뚝 수. "
+                   "events=값이 stage나 %에 든 횟수·칸 수·지속 시간(비우면 초과), events_new=기간에 새로 초과한 곳. missing=값이 빈 칸과 수신('데이터 얼마나 들어왔어'): 빈 횟수(끊긴 횟수)·칸 수·비율·가장 긴 구간. 빈 칸마다 이유(상태)가 붙는다: 가동중지·점검중·보수중·미수신·확인중·미측정. "
                    "change=기간 처음과 끝의 차이, surge=급등해 지금도 높은 곳('상승 조짐'). needs_check=지금 확인할 굴뚝(실측 위험 이상과 AI 사전 예측).", list(METRICS)),
       "target": _TARGET, "name_contains": _NAMES, "region": _REGION, "favorites": _FAV, "item": _ITEM, "period": _PERIOD, "date_from": _FROM, "date_to": _TO,
       "time_from": _s("시작 시각 HH:MM."), "time_to": _s("끝 시각. 시각 하나('어제 오후 3시')면 time_from과 같게 쓴다."),
@@ -288,6 +288,8 @@ def _fit(a: dict[str, Any]) -> None:
         raise BadCall("missing_reason은 metric=missing에만 쓴다.")
     if a.get("sort") == "low" and m in ("events", "missing"):
         raise BadCall("events·missing은 많은 순서로만 본다. 없던 곳은 max_ratio에 below_pct를 쓴다.")
+    if m == "stage_count" and not a.get("at_time") and (a.get("period") not in (None, "latest") or _when(a).keys() - {"period"}):  # today를 말없이 지금으로 바꾸지 않는다(12-14 R21)
+        raise BadCall("stage_count는 지금 한 칸(또는 시각 하나)의 단계별 굴뚝 수라 기간을 받지 않는다. 기간 중 단계에 든 횟수는 events, '한 번도·한 번이라도'는 max_ratio를 쓴다.")
     if m.startswith("latest_") and not a.get("at_time") and (a.get("period") not in (None, "latest") or _when(a).keys() - {"period"}):  # 기간을 말없이 지금 한 칸으로 바꾸지 않는다(12-14 R21)
         raise BadCall(f"{m}는 지금 한 칸이나 시각 하나(time_from=time_to)만 본다. 기간은 avg_·max_ 지표를 쓰고('한 번이라도·한 번도'는 max_ratio), 흐름은 by=time을 함께 쓴다.")
     if by == "time" and m in ("events", "missing") or by in _TIME_BY and m not in ("avg_ratio", "max_ratio", "lowest_ratio", "avg_value", "max_value", "events"):
@@ -319,8 +321,6 @@ def _facts_call(tool: str, a: dict[str, Any], out: dict[str, Any]) -> list[tuple
     if tool != "stages" and len(out["items"]) > 1 and a.get("by", "stack") == "stack" and not _one_per_stack(a):
         out["by"] = "stack_item"
     if tool == "stages":
-        if out.get("period") == "today" and "at_time" not in out:  # 단계는 최신 칸의 것이다
-            out["period"] = "latest"
         return [(tool, {**out, **_stage(a), **({"period_b": "yesterday_same_time"} if a.get("compare_to") else {})})]
     if tool == "events":
         out.update(_stage(a))

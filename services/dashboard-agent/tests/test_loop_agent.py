@@ -80,6 +80,7 @@ def test_calls_map_to_existing_queries():
     ("data_query", {"metric": "latest_ratio", "period": "yesterday"}, "한 칸|시각 하나"),
     ("data_query", {"metric": "latest_ratio", "stage": "정상", "period": "today"}, "max_ratio"),  # 기간을 말없이 지금 한 칸으로 바꾸지 않는다(12-14 R21)
     ("data_query", {"metric": "max_ratio", "compare_below_pct": 80}, "compare_to"),
+    ("data_query", {"metric": "stage_count", "stage": "정상", "period": "today"}, "max_ratio"),  # 지금 한 칸의 수: today를 말없이 지금으로 바꾸지 않는다
     ("data_query", {"metric": "latest_ratio", "compare_to": "yesterday", "compare_below_pct": 80}, "avg_ratio"),
     ("data_query", {"metric": "events", "by": "time"}, "hour_of_day"),
     ("data_query", {"metric": "events", "last_hours": 3, "period": "today"}, "last_hours"),
@@ -483,6 +484,7 @@ def test_a_condition_can_hold_on_both_periods_per_stack(pgdb):
 def test_status_reasons_and_period_words_are_defined_where_the_model_reads_them():
     q = next(t for t in loop_tools.TOOLS if t[0] == "data_query")
     metric, period = q[2]["metric"]["description"], q[2]["period"]["description"]
+    assert "events=값이 stage나 %에 든 횟수" in metric and "missing=값이 빈 칸" in metric and "stage_count=지금 한 칸의" in metric
     assert "가동중지" in metric and "missing_reason" in q[2] and "today=오늘 0시부터 지금까지" in period and "'한 번도 X 안 한'은 max" in metric
 
 
