@@ -654,8 +654,8 @@ def test_law_search_gets_the_situation_and_the_penalty_rule(pgdb, loop_on):
     docs = Docs()
     bd = Fake([_tu("doc_search_law", question="몇 번 넘으면 처분", situation=["exceed_judge"])], [{"text": "찾지 못했습니다."}])
     ask(AskInput(message="가장 높은 굴뚝이랑 몇 번 넘으면 처분인지", sub="t"), db=PsycopgDb(pgdb.conn), bedrock=bd, now=NOW, favorites=[], guardrail=None, docs=docs)
-    # 검색은 법령 부분만(굴뚝 순위는 법령에서 찾지 않는다), 요약은 사용자가 한 말을 따로 받아 그 법령 부분에 답한다(12-11)
-    assert docs.got == ("몇 번 넘으면 처분", "몇 번 넘으면 처분", {"situations": ["exceed_judge"], "asked": "가장 높은 굴뚝이랑 몇 번 넘으면 처분인지", "history": ""})
+    # 검색·요약 모두 법령 부분만 본다(12-11: 요약에 질문 전체를 주면 '측정값은 답하지 않습니다'처럼 법령이 아닌 부분을 말했다)
+    assert docs.got == ("몇 번 넘으면 처분", "몇 번 넘으면 처분", {"situations": ["exceed_judge"]})
 
 
 def test_concentration_rows_carry_the_ratio_and_exceedances(pgdb):
@@ -873,7 +873,7 @@ def test_law_sources_keep_their_original_link(pgdb, loop_on):
     rows = ({"n": 1, "source": "법 제35조", "pages": "", "url": ""}, {"n": 2, "source": "시행령 별표 4", "pages": "1~2", "url": url})
     bd = Fake([_tu("doc_search_law", question="초과부과금 계수")], [{"text": "글"}])
     text = _ask_law(pgdb, bd, "부과계수 알려줘", _law("초과율 168%는 3.0배입니다. [2]", rows))["text"]
-    assert text.endswith(f"근거:\n[2] 시행령 별표 4 · 쪽 1~2 · 원문 {url}") and "법 제35조" not in text  # 인용한 근거만
+    assert text.endswith(f"근거:\n[2] [시행령 별표 4]({url}) · 쪽 1~2") and "법 제35조" not in text  # 인용한 근거만. 주소는 이름 뒤에 숨긴다
 
 
 def test_law_articles_need_a_search(pgdb, loop_on):

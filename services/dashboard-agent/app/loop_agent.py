@@ -603,8 +603,9 @@ def _run(*, g_text: str, inp: Any, out: dict[str, Any], tr: Any, led: Any, db: A
             bodies, failed = [], 0
             for tool, args in calls:
                 asked = out.get("form"), out.get("pick")  # 화면은 한 번에 하나만 묻는다: 먼저 나온 것을 남기고, 다음 것은 채운 뒤에 묻는다
-                res = _run_tool(tool, args, inp, ctx, tr, out, docs=docs, guardrail=guardrail, question=args["query"] if tool == "search_law" else g_text,
-                                asked=g_text if tool == "search_law" else "")  # 검색은 법령 부분만(굴뚝 순위까지 법령에서 찾았다), 요약은 사용자가 한 말에(12-11)
+                res = _run_tool(tool, args, inp, ctx, tr, out, docs=docs, guardrail=guardrail, question=args["query"] if tool == "search_law" else g_text)
+                # 검색·요약 모두 법령 부분(검색어)만 본다. 12-11에 요약에 사용자 질문 전체를 주었더니 섞인 질문 10개 중 7개에서
+                # '측정값은 이 서비스에서 답하지 않습니다'처럼 법령이 아닌 부분을 말했고, 지시문으로 자리를 알려도 7개 그대로였다
                 if res is None or (res.status == "needs_input" and res.needs):
                     if any(asked):
                         out["form"], out["pick"] = asked
