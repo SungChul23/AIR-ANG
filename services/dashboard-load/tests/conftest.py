@@ -1,6 +1,6 @@
 """테스트 도구 (spec 012). 실제 원본 값은 쓰지 않는다.
 
-DB 테스트는 PostgreSQL 16 + pgvector가 필요하다. 환경 변수가 없으면 건너뛴다.
+DB 테스트는 PostgreSQL 16 + pgvector가 필요하다(001이 확장을 만들고 017이 지운다). 환경 변수가 없으면 건너뛴다.
     TEST_PG_HOST(기본 localhost) TEST_PG_PORT(기본 55432) TEST_PG_USER(postgres) TEST_PG_PASSWORD
     로컬: docker run -d --name tms-pg-test -e POSTGRES_PASSWORD=test -p 55432:5432 pgvector/pgvector:pg16
 """
