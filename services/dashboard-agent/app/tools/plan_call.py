@@ -425,6 +425,10 @@ def _card_compose(ctx: Ctx, a: dict, scope: Scope) -> ToolResult:
           "or_above": bool(a.get("or_above")), "at_least": a.get("at_least"), "below": a.get("below"), "empty_reason": a.get("empty_reason") or None,
           "sort": str(a.get("sort") or "high"), "top_n": a.get("top_n"), "limit_scale": a.get("limit_scale"), "peaks": bool(a.get("peaks")), "per_stack": bool(a.get("per_stack")), "every": bool(a.get("wide"))}
     try:
+        pb = str(a.get("period_b") or "")
+        if pb and (a.get("at_least_b") is not None or a.get("below_b") is not None):  # 굴뚝마다 두 기간 조건(12-14 R15): 한 번의 조회로 거른다
+            then = _day_before(period) if pb == "yesterday_same_time" else _period(ctx, {"period": pb}, pb)
+            return compose(ctx.db, scope, items, period, _asof(ctx), **kw, period_then=then, at_least_b=a.get("at_least_b"), below_b=a.get("below_b"))
         res = compose(ctx.db, scope, items, period, _asof(ctx), **kw)
         if a.get("wide"):  # 물질을 나란히 놓은 흐름
             from app.tools.compose import by_item
@@ -806,7 +810,7 @@ CARD_ONLY: dict[str, Handler] = {
     "needs_check": _h(_card_needs_check, "any", "items", "pollutant"),
     "place_list": _h(_card_place_list, "any", "min_stacks"),
     "compose": _h(_card_compose, "any", "items", "pollutant", "period", "date", "date_from", "date_to", "time_from", "time_to", "metric", "agg", "by",
-                  "grade", "or_above", "at_least", "empty_reason", "sort", "top_n", "limit_scale", "period_b", "peaks", "per_stack", "with_stages", "wide", "below", "at_time", "last_hours"),  # 조립 조회(12-09)  # 화면과 같은 묶음(12-08 C-2, 데이터 Agent 도구)
+                  "grade", "or_above", "at_least", "empty_reason", "sort", "top_n", "limit_scale", "period_b", "at_least_b", "below_b", "peaks", "per_stack", "with_stages", "wide", "below", "at_time", "last_hours"),  # 조립 조회(12-09)  # 화면과 같은 묶음(12-08 C-2, 데이터 Agent 도구)
 }
 
 TOOLS: dict[str, Handler] = {**HANDLERS, **CARD_ONLY}

@@ -64,7 +64,7 @@ _FAV = {"type": "boolean", "description": "'내 즐겨찾기'를 말했을 때�
 _ITEM = _s("측정 물질. dust는 TSP(먼지). 말하지 않으면 비운다(모두 본다).", ITEMS)
 _ITEM2_ALL = _s("측정 물질.", ITEMS)
 _ITEM2 = _s("예측 물질. 비우면 둘 다.", ["nox", "sox"])
-_PERIOD = _s("기간. latest=가장 최근 30분 칸('지금'), week='일주일'·'최근 7일'(어제까지 7일), last_week='지난주'(월~일), month=이번 달. "
+_PERIOD = _s("기간. latest=가장 최근 30분 칸('지금'), today=오늘 0시부터 지금까지, week='일주일'·'최근 7일'(어제까지 7일), last_week='지난주'(월~일), month=이번 달. "
              "날짜를 말하면 date_from을 쓴다.", PERIODS)
 _FROM = _s("시작 날짜 YYYY-MM-DD. 하루면 이것만 쓴다.")
 _TO = _s("끝 날짜(그날 포함) YYYY-MM-DD. 한 번에 최대 31일.")
@@ -100,22 +100,24 @@ TOOLS: list[tuple[str, str, dict[str, Any], list[str]]] = [
      '예: 가나에너지 1번 굴뚝 3일 NOx 추이 → {"target":"가나에너지 1번 굴뚝","item":"nox","last_hours":72,"metric":"avg_ratio","by":"time"}',
      {"asked": {"type": "array", "items": {"type": "string", "enum": list(ASKED)}, "maxItems": len(ASKED),
                 "description": "이 호출 말고 따로 함께 물은 것만. trend=추이, info=사업장 정보, prediction=예측, law=법령·벌금, report=보고서. 없으면 []."},
-      "metric": _s("*_ratio=허용기준 대비 %, *_value=농도(latest=최신 칸, avg=평균, max=최고, lowest=최저). stage_count=단계별 굴뚝 수. "
-                   "events=stage나 %에 든 횟수·칸 수·지속 시간(비우면 초과), events_new=기간에 새로 초과한 곳. missing=수신('데이터 얼마나 들어왔어')·값이 끊긴 횟수·빈 칸·비율·가장 긴 구간. "
+      "metric": _s("*_ratio=허용기준 대비 %, *_value=농도. latest=지금 한 칸(기간을 받지 않는다), avg=기간 평균, max=기간 중 가장 높던 칸('한 번이라도 X'·'한 번도 X 안 한'은 max), lowest=기간 최저. stage_count=단계별 굴뚝 수. "
+                   "events=stage나 %에 든 횟수·칸 수·지속 시간(비우면 초과), events_new=기간에 새로 초과한 곳. missing=수신('데이터 얼마나 들어왔어')과 값이 빈 칸: 끊긴 횟수·빈 칸 수·비율·가장 긴 구간. 빈 칸에는 이유(상태)가 붙는다: 가동중지·점검중·보수중·미수신·확인중·미측정. "
                    "change=기간 처음과 끝의 차이, surge=급등해 지금도 높은 곳('상승 조짐'). needs_check=지금 확인할 굴뚝(실측 위험 이상과 AI 사전 예측).", list(METRICS)),
       "target": _TARGET, "name_contains": _NAMES, "region": _REGION, "favorites": _FAV, "item": _ITEM, "period": _PERIOD, "date_from": _FROM, "date_to": _TO,
       "time_from": _s("시작 시각 HH:MM."), "time_to": _s("끝 시각. 시각 하나('어제 오후 3시')면 time_from과 같게 쓴다."),
       "last_hours": {"type": "integer", "minimum": 1, "maximum": 168, "description": "최근 몇 시간(3일이면 72)."},
       "by": _s("묶는 단위. 비우면 굴뚝별. site는 사업장을 물었을 때. time=시간 흐름(추이), hour_of_day=0~23시별.", BY),
       "stage": _s(f"이 단계인 곳만. ratio 지표·events·surge에 쓴다. {STAGE_TEXT} 'X 이상'은 X부터 초과까지 모두다. "
-                    "'초과·기준 넘은'은 초과(위험 이상이 아니다), '경고 이상'은 경고 이상. 정상=재는 물질이 모두 정상.", STAGES),
+                    "'초과·기준 넘은'은 초과(위험 이상이 아니다), '경고 이상'은 경고 이상. 정상=재는 물질이 모두 정상. 값 없음=그때 정상 값이 하나도 없는 굴뚝(빈 칸의 횟수·이유는 missing).", STAGES),
       "at_least_pct": {"type": "number", "description": "기준 대비 이 % 이상. 숫자를 말했을 때만."},
-      "below_pct": {"type": "number", "description": "기준 대비 이 % 미만. max_ratio와 쓰면 기간 내내 미만이던 곳."},
+      "below_pct": {"type": "number", "description": "기준 대비 이 % 미만."},
       "order_by": _s("events·missing의 순서. times=횟수, total=칸 수, longest=가장 긴 구간.", ORDER),
-      "missing_reason": _s("missing에서 이 상태만. '안 보내는 곳'=미수신.", list(REASON)),
+      "missing_reason": _s("missing에서 이 이유의 빈 칸만. '안 보내는 곳'=미수신.", list(REASON)),
       "sort": _s("비우면 큰 값부터.", ["high", "low"]),
       "limit": {"type": "integer", "minimum": 1, "maximum": 40, "description": "몇 개만. 개수를 말했을 때만."},
-      "compare_to": _s("이 시점과 견준다. '어제보다'·'지난주보다'라고 말했을 때만.", COMPARE)},
+      "compare_to": _s("이 시점과 견준다. '어제보다'·'지난주보다'·'어제 ~였다가'라고 말했을 때만.", COMPARE),
+      "compare_at_least_pct": {"type": "number", "description": "compare_to 시점에 기준 대비 이 % 이상이던 굴뚝만(굴뚝마다 두 기간 조건을 함께 건다)."},
+      "compare_below_pct": {"type": "number", "description": "compare_to 시점에 기준 대비 이 % 미만이던 굴뚝만."}},
      ["metric", "asked"]),
     ("data_info",
      "변하지 않는 기준 정보(주소, 허용기준, 사업장·굴뚝의 목록과 수, 자료 시작 시각)를 본다. "
@@ -188,7 +190,7 @@ def check(name: str, a: Any) -> dict[str, Any]:
     if not isinstance(a, dict):
         raise BadCall("입력은 칸 이름과 값의 묶음이어야 한다.")
     a = {k: (v.strip() if isinstance(v, str) else v) for k, v in a.items()}
-    a = {k: v for k, v in a.items() if v not in (None, "", [], {}, False)}
+    a = {k: v for k, v in a.items() if not (v is None or v is False or v in ("", [], {}))}  # 0은 값이다(0 == False라 말없이 버려지던 것, 12-14)
     if unknown := [k for k in a if k not in props]:
         raise BadCall(f"{name}에 없는 칸: {', '.join(unknown)}. 쓸 수 있는 칸: {', '.join(props)}")
     if lack := [k for k in req if k not in a and k != "asked"]:  # asked는 빈 목록이 보통이다
@@ -271,8 +273,13 @@ def _fit(a: dict[str, Any]) -> None:
         raise BadCall("stage는 at_least_pct·below_pct나 lowest_ratio와 함께 쓰지 않는다.")
     if a.get("stage") in ("정상", "값 없음") and (m not in ("latest_ratio", "max_ratio", "stage_count") or by not in ("", "stack")):
         raise BadCall("정상·값 없음은 latest_ratio(지금)나 max_ratio(기간 내내)로 굴뚝 목록을 볼 때만 쓴다.")
-    if cond and a.get("compare_to") and m.endswith("_ratio"):  # 한쪽만 걸러서는 그때의 수를 알 수 없다
-        raise BadCall("조건에 맞는 수를 두 시점으로 견주려면 events에 같은 조건과 compare_to를 쓴다.")
+    then = [k for k in ("compare_at_least_pct", "compare_below_pct") if a.get(k) is not None]
+    if then and (not a.get("compare_to") or m not in ("avg_ratio", "max_ratio", "lowest_ratio") or by not in ("", "stack")):
+        raise BadCall(f"{'·'.join(then)}는 compare_to와 avg_ratio·max_ratio·lowest_ratio로 굴뚝 목록을 볼 때만 쓴다.")
+    if then and len(then) == 2 and a["compare_below_pct"] <= a["compare_at_least_pct"]:
+        raise BadCall("compare_below_pct는 compare_at_least_pct보다 커야 한다.")
+    if cond and a.get("compare_to") and m.endswith("_ratio") and not then:  # 한쪽만 걸러서는 그때의 수를 알 수 없다
+        raise BadCall("조건에 맞는 수를 두 시점으로 견주려면 events에 같은 조건과 compare_to를 쓴다. 굴뚝마다 그때의 조건도 걸려면 compare_at_least_pct·compare_below_pct를 쓴다.")
     if a.get("at_least_pct") is not None and a.get("below_pct") is not None and a["below_pct"] <= a["at_least_pct"]:
         raise BadCall("below_pct는 at_least_pct보다 커야 한다.")
     if a.get("order_by") and m not in ("events", "missing"):
@@ -281,8 +288,8 @@ def _fit(a: dict[str, Any]) -> None:
         raise BadCall("missing_reason은 metric=missing에만 쓴다.")
     if a.get("sort") == "low" and m in ("events", "missing"):
         raise BadCall("events·missing은 많은 순서로만 본다. 없던 곳은 max_ratio에 below_pct를 쓴다.")
-    if m.startswith("latest_") and not a.get("at_time") and (a.get("period") not in (None, "latest", "today") or _when(a).keys() - {"period"}):
-        raise BadCall(f"{m}는 가장 최근 칸이나 시각 하나(time_from=time_to)만 본다. 기간은 avg_·max_ 지표를 쓰고, 흐름은 by=time을 함께 쓴다.")
+    if m.startswith("latest_") and not a.get("at_time") and (a.get("period") not in (None, "latest") or _when(a).keys() - {"period"}):  # 기간을 말없이 지금 한 칸으로 바꾸지 않는다(12-14 R21)
+        raise BadCall(f"{m}는 지금 한 칸이나 시각 하나(time_from=time_to)만 본다. 기간은 avg_·max_ 지표를 쓰고('한 번이라도·한 번도'는 max_ratio), 흐름은 by=time을 함께 쓴다.")
     if by == "time" and m in ("events", "missing") or by in _TIME_BY and m not in ("avg_ratio", "max_ratio", "lowest_ratio", "avg_value", "max_value", "events"):
         raise BadCall(f"{m}은 by={by}로 묶을 수 없다. 시간으로 묶는 것은 avg_ratio·max_ratio·lowest_ratio·avg_value·max_value이고, events는 day·hour_of_day로 묶는다.")
     if m == "stage_count" and by == "stack":
@@ -363,7 +370,8 @@ def _data_query(a: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
         out["per_stack"] = True
     if a["metric"] == "latest_ratio" and not any(a.get(k) is not None for k in ("stage", "at_least_pct", "below_pct", "limit", "compare_to")):
         out["with_stages"] = True
-    for k, to in (("at_least_pct", "at_least"), ("below_pct", "below"), ("sort", "sort"), ("limit", "top_n"), ("compare_to", "period_b")):
+    for k, to in (("at_least_pct", "at_least"), ("below_pct", "below"), ("sort", "sort"), ("limit", "top_n"), ("compare_to", "period_b"),
+                  ("compare_at_least_pct", "at_least_b"), ("compare_below_pct", "below_b")):
         if a.get(k) is not None:
             out[to] = a[k]
     return [("compose", out)]

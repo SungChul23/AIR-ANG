@@ -89,8 +89,10 @@ def _bucket(grain: str) -> str:
 
 def compose(db: Db, scope: Scope, items: list[str], period: Period, as_of: datetime | None, *, metric: str = "ratio", agg: str = "latest",
             by: list[str] | None = None, grade: str | None = None, or_above: bool = False, at_least: float | None = None, below: float | None = None,
-            empty_reason: str | None = None, sort: str = "high", top_n: int | None = None, limit_scale: float | None = None, every: bool = False, peaks: bool = False, per_stack: bool = False) -> ToolResult:
-    """every: 거르기·40행 한도 없이 모든 묶음(두 시점 비교의 비교 쪽). limit_scale: 허용기준을 이 배율로 바꿨다고 가정(0.9 = 기준 10% 낮춤). 비율을 처음 읽을 때 한 번 나눠 초과·단계·순위가 모두 따른다."""
+            empty_reason: str | None = None, sort: str = "high", top_n: int | None = None, limit_scale: float | None = None, every: bool = False, peaks: bool = False, per_stack: bool = False,
+            period_then: Period | None = None, at_least_b: float | None = None, below_b: float | None = None) -> ToolResult:
+    """period_then·at_least_b·below_b: 굴뚝마다 다른 기간(period_then)의 같은 집계에도 조건을 건다('어제 80% 미만이었다가 오늘 90% 이상', 12-14 R15). 행에 그때 값(v_b)이 붙는다.
+    every: 거르기·40행 한도 없이 모든 묶음(두 시점 비교의 비교 쪽). limit_scale: 허용기준을 이 배율로 바꿨다고 가정(0.9 = 기준 10% 낮춤). 비율을 처음 읽을 때 한 번 나눠 초과·단계·순위가 모두 따른다."""
     by = [b for b in (by or []) if b]
     stage_count = metric == "grade" and agg == "count"  # 굴뚝마다 가장 높은 단계 하나로 센다: 물질로 나누지 않는다
     if len(items) > 1 and "pollutant" not in by and not stage_count:  # 물질 여럿: 합치지 않고 나란히
@@ -142,6 +144,14 @@ def compose(db: Db, scope: Scope, items: list[str], period: Period, as_of: datet
         if "stack" not in by:  # 흐름의 최고가 언제였는지(12-10: 시각을 주지 않자 다른 물질의 시각을 붙였다)
             sel_val += f", (array_agg(m.measured_at ORDER BY m.ratio_pct DESC, m.measured_at) FILTER (WHERE {_VALID} AND m.ratio_pct IS NOT NULL))[1] AS top_at"
     cte_args = list(got[3]) if len(got) > 3 else []
+    two = period_then is not None and (at_least_b is not None or below_b is not None)
+    if two and not (metric == "ratio" and agg in ("mean", "max", "min") and "stack" in by and not timed):
+        raise ComposeError("그때의 조건은 굴뚝별 기준 대비 평균·최고·최저에만 겁니다.")
+    if two:  # 같은 굴뚝·물질의 그때 값(같은 집계)
+        fn_b = {"mean": "avg", "max": "max", "min": "min"}[agg]
+        extra_ctes += f""", tb AS (SELECT st.stack_key, b.item, {fn_b}(b.ratio_pct{f' / {scale:.4f}' if scale else ''}) FILTER (WHERE {_VALID.replace('m.', 'b.')}) AS vb
+                  FROM obs.measurement_30m b JOIN st ON {stacks_on(scope, 'b')} WHERE b.item = ANY(%s) AND b.measured_at >= %s AND b.measured_at < %s GROUP BY st.stack_key, b.item)"""
+        cte_args += [items, period_then.start, period_then.end]
     having, hargs = [], []
     if at_least is not None and metric in ("ratio", "value", "change", "stacks", "exceed", "empty"):
         having.append("v >= %s")
@@ -158,6 +168,12 @@ def compose(db: Db, scope: Scope, items: list[str], period: Period, as_of: datet
         order += ", peak DESC NULLS LAST"
     if metric == "value" and len(items) > 1:  # 물질마다 농도 단위가 달라 섞어 줄 세우지 않는다
         order = f"g{by.index('pollutant')}, {order}"
+    if at_least_b is not None and two:
+        having.append("vb >= %s")
+        hargs.append(float(at_least_b))
+    if below_b is not None and two:
+        having.append("vb < %s")
+        hargs.append(float(below_b))
     if every:
         having, hargs = [], []
     limit = 2000 if timed or every else MAX_ROWS
@@ -171,8 +187,11 @@ def compose(db: Db, scope: Scope, items: list[str], period: Period, as_of: datet
         n_all += ", " + ", ".join(f"(SELECT count(*) FILTER (WHERE {grade_sql('v', g, False)}) FROM (SELECT stack_key, max(v) AS v FROM q WHERE v IS NOT NULL GROUP BY stack_key) z) AS hs{i}" for i, g in enumerate(split))
     gcols = (gsel + ", ") if gsel else ""
     group = f"GROUP BY {gby}" if gby else ""
+    inner = f"SELECT {gcols}{sel_val} FROM {src} {group}"
+    if two:  # 물질로도 묶였으면 같은 물질끼리, 아니면 물질이 하나다
+        inner = f"SELECT q1.*, tb.vb FROM ({inner}) q1 LEFT JOIN tb ON tb.stack_key = q1.stack_key{' AND tb.item = q1.g1' if 'pollutant' in by else ''}"
     sql = f"""{base}{extra_ctes},
-        q AS (SELECT {"DISTINCT ON (stack_key) " if per_stack else ""}*{hits} FROM (SELECT {gcols}{sel_val} FROM {src} {group}) q0 {"WHERE " + " AND ".join(having) if having else ""}{f" ORDER BY stack_key, {order}, g1" if per_stack else ""})
+        q AS (SELECT {"DISTINCT ON (stack_key) " if per_stack else ""}*{hits} FROM ({inner}) q0 {"WHERE " + " AND ".join(having) if having else ""}{f" ORDER BY stack_key, {order}, g1" if per_stack else ""})
         SELECT q.*, {n_all} FROM q
         ORDER BY {(gorder + ", ") if timed and gorder else ""}{order}{(", " + gorder) if gorder else ""}
         LIMIT {limit}"""  # 집계 값(v)으로 거르려면 한 겹 감싼다(HAVING은 별칭을 못 쓴다)
@@ -206,6 +225,8 @@ def compose(db: Db, scope: Scope, items: list[str], period: Period, as_of: datet
             if grade_of(round(float(r["v"]), 1)) != grade_of(float(r["v"])):  # 79.96%를 '80.0% 주의'로 보이지 않게
                 row["v"] = _pct(r["v"])
             row["grade"] = grade_of(float(r["v"]))  # 반올림 전 값으로(99.996%는 초과가 아니다)
+        if two:
+            row["v_b"] = _pct(r["vb"])
         if also and len(r["hit_items"]) > 1:
             each = sorted(zip(r["hit_items"], r["hit_vals"], strict=True), key=lambda x: (-float(x[1]), x[0]))
             row["hits"] = ", ".join(f"{ITEM_LABEL[i]} {_pct(v):g}%" for i, v in each)
@@ -232,6 +253,8 @@ def compose(db: Db, scope: Scope, items: list[str], period: Period, as_of: datet
         cols.append(col("grade", "평균의 단계" if peaks else "단계"))
     if any("hits" in x for x in out):
         cols.append(col("hits", "조건에 든 물질 전부"))
+    if two:
+        cols.append(col("v_b", f"{vlabel} — {period_then.label}", vunit))
     if peaks:
         cols.append(col("top_grade", "단계" if agg == "latest" else "최고의 단계"))
     names = items_label(items)
@@ -243,6 +266,8 @@ def compose(db: Db, scope: Scope, items: list[str], period: Period, as_of: datet
         summary["condition"] = condition(grade, or_above, at_least, below)[1]
         if not rows and not timed:
             summary.update(n_rows_total=0, **({"n_hit_stacks": 0, "n_hit_sites": 0} if "stack" in by else {}))
+    if two:
+        summary["condition"] = f"{period.label} {summary.get('condition') or '조건 없음'}, {period_then.label} {condition(None, False, at_least_b, below_b)[1]}"
     if rows and not timed:  # 40행·상위 N으로 자르기 전 개수('몇 곳'의 답)
         summary["n_rows_total"] = int(rows[0]["n_all"])
         if "stack" in by:

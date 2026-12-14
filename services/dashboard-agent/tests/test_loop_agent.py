@@ -17,7 +17,7 @@ from tests.test_report_items import seven  # noqa: F401 HCl·먼지가 있는 �
 SYSTEM_MAX = 500
 DESC_MIN, DESC_MAX = 200, 750
 TOOLS_COUNT = 8
-FIXED_MAX = 11100  # 시스템 + 도구 정의 글자 수(12-11: 10,600 → 10,700, 도구 경계 문구. 12-14: → 11,100, 단계 정의·수신 말)
+FIXED_MAX = 11400  # 시스템 + 도구 정의 글자 수(12-11: 10,600 → 10,700, 도구 경계 문구. 12-14: → 11,100, 단계 정의·수신 말 → 11,400, 기간·빈 칸 이유 정의와 그때 조건 칸)
 # 예시를 두지 않는 도구: 검색어를 자유 글로 쓰는 도구는 예시 문장을 글자 그대로 베꼈다(12-11 실측 #11, 그 전 #22·#23). 예시가 없는 만큼 최소 길이도 낮춘다
 NO_EXAMPLE, DESC_MIN_NO_EXAMPLE = {"doc_search_law"}, 150
 
@@ -78,6 +78,9 @@ def test_calls_map_to_existing_queries():
     ("data_query", {"metric": "events", "stage": "정상"}, "max_ratio"),
     ("data_query", {"metric": "latest_value", "last_hours": 24}, "by=time"),
     ("data_query", {"metric": "latest_ratio", "period": "yesterday"}, "한 칸|시각 하나"),
+    ("data_query", {"metric": "latest_ratio", "stage": "정상", "period": "today"}, "max_ratio"),  # 기간을 말없이 지금 한 칸으로 바꾸지 않는다(12-14 R21)
+    ("data_query", {"metric": "max_ratio", "compare_below_pct": 80}, "compare_to"),
+    ("data_query", {"metric": "latest_ratio", "compare_to": "yesterday", "compare_below_pct": 80}, "avg_ratio"),
     ("data_query", {"metric": "events", "by": "time"}, "hour_of_day"),
     ("data_query", {"metric": "events", "last_hours": 3, "period": "today"}, "last_hours"),
     ("data_query", {"metric": "max_ratio", "missing_reason": "미수신"}, "metric=missing"),
@@ -465,6 +468,22 @@ def test_rankings_show_each_stack_once(pgdb, seven):  # noqa: F811
     top = ask_data(pgdb, metric="latest_ratio").rows[0]
     assert (top["g0"], top["g1"], top["v"]) == ("가나에너지(주) 굴뚝 2", "NOx", 92.0)
     assert len(ask_data(pgdb, metric="latest_ratio", target="가나에너지 2번 굴뚝").rows) == 3  # 이름을 말한 곳은 물질마다
+
+
+def test_a_condition_can_hold_on_both_periods_per_stack(pgdb):
+    """'어제 80% 미만이었다가 오늘 90% 이상'(12-14 R15): 굴뚝마다 두 기간의 같은 집계에 조건을 함께 건다."""
+    a = {"metric": "max_ratio", "item": "nox", "period": "today", "at_least_pct": 0, "compare_to": "yesterday"}
+    r = ask_data(pgdb, **a, compare_below_pct=1000)
+    assert r.rows and all(x["v"] >= 0 and x["v_b"] < 1000 for x in r.rows) and "하루 1000% 미만" in r.summary["condition"]
+    assert ask_data(pgdb, **a, compare_below_pct=0).status == "empty"
+    assert ask_data(pgdb, **a, compare_at_least_pct=0).summary["n_hit_stacks"] == r.summary["n_hit_stacks"]
+    assert one("data_query", metric="max_ratio", below_pct=0)[1]["below"] == 0  # 0은 버리지 않는다
+
+
+def test_status_reasons_and_period_words_are_defined_where_the_model_reads_them():
+    q = next(t for t in loop_tools.TOOLS if t[0] == "data_query")
+    metric, period = q[2]["metric"]["description"], q[2]["period"]["description"]
+    assert "가동중지" in metric and "missing_reason" in q[2] and "today=오늘 0시부터 지금까지" in period and "'한 번도 X 안 한'은 max" in metric
 
 
 def test_stage_comparison_gives_both_counts(pgdb):
@@ -1191,7 +1210,7 @@ def test_exceeded_words_mean_only_the_exceed_stage():
     # 12-14 11회차: 단계의 뜻이 고정 글 어디에도 없어 '초과'에 넓어 보이는 '위험 이상'을 골랐다. 정의는 문턱 상수에서 만든 한 글(STAGE_TEXT)
     assert STAGE_TEXT in stage and "'초과·기준 넘은'은 초과(위험 이상이 아니다)" in stage and "위험 90% 이상 100% 미만(아직 기준을 넘지 않음)" in STAGE_TEXT
     # 12-14 13회차(첫 호출 시험): data_query 문장을 '지금 그 단계=latest_ratio, 기간 중=events'로 바꾸니 '경고'를 주의로, '현재 초과·위험'을 급등·횟수로 골랐다. 옛 문장으로 둔다
-    assert "'지금 초과한·기준 넘은 곳'은 latest_ratio에 stage=초과만" in q and "기간 중 그 단계에 든 곳" not in q and "값 없음=" not in stage
+    assert "'지금 초과한·기준 넘은 곳'은 latest_ratio에 stage=초과만" in q and "기간 중 그 단계에 든 곳" not in q and "값 없음=그때 정상 값이 하나도 없는 굴뚝(빈 칸의 횟수·이유는 missing)" in stage
     assert "%" not in q  # 도구 설명(칸 설명 말고)의 숫자는 답 검사가 '아는 사실'로 본다(no_lookup의 지어낸 '90%'가 통과했다)
     assert "'넘었거나 가까운 곳'은 stage=위험 이상" not in q
 
