@@ -167,6 +167,7 @@ def test_llm_tool_list_unchanged():
     # 2026-12-08 갱신: trend 설명에 '사업장 하나면 굴뚝별'(튜토리얼 예시 '○○ 사업장 오늘 추세', C-1).
     # 2026-12-09 갱신: decision_status view에 history(지난 판정 흐름)·check(예측 대 그 뒤 실측)와 설명(판정 이력은 이제 있다).
     # 2026-12-14 갱신: 카드 정리(준비 중·애매한 카드 삭제)로 request_form의 카드 전용 목록에서 month_card가 빠졌다.
+    # 2026-12-14 갱신: 신호등 카드(signal)를 뺐다(단계 이름이 근접·정상으로 다른 카드와 달라 말이 어긋남). request_form 카드 목록에서 빠지고 도구는 남는다.
     # 도구 선택 정확도는 생성 문항으로 다시 재지 않는다 — 운영 질의 기록(spec 323)의 반응 신호로 본다.
     now = json.loads(json.dumps(build_tools(), ensure_ascii=False, sort_keys=True))
     before = json.loads((FIX / "llm_tools_snapshot.json").read_text(encoding="utf-8"))
@@ -198,7 +199,7 @@ def test_old_plans_still_run(plan):
 
 
 def test_old_ids_land_on_same_tool():
-    expect = {"favorites": "signal", "region_view": "signal", "margin": "margin", "when": "value", "why_empty": "gaps",
+    expect = {"margin": "margin", "when": "value", "why_empty": "gaps",
               "site_view": "site_view", "site_info": "site_info", "exceed_history": "exceed_history", "exceed_duration": "exceed_duration",
               "devices": "devices", "center_rule": "center_rule", "law_faq": "law_faq"}
     plans = {p["card"]: p for p in json.loads((FIX / "card_plans_v1.json").read_text(encoding="utf-8"))}
@@ -279,7 +280,7 @@ def test_request_form_can_open_every_card_only_feature():
     spec = next(t["toolSpec"] for t in build_tools() if t["toolSpec"]["name"] == "request_form")
     enum = set(spec["inputSchema"]["json"]["properties"]["card"]["enum"])
     only = {c["id"] for c in C.form_only_cards(CAT, set(HANDLERS))}
-    assert {"compare", "overnight", "exceed", "report", "complaint", "signal"} <= only <= enum
+    assert {"compare", "overnight", "exceed", "report", "complaint"} <= only <= enum and "signal" not in enum  # 신호등은 12-14에 카드를 뺐다
     assert all(i in spec["description"] for i in only)  # 모델이 어떤 기능인지 알 수 있게 설명에 id·제목이 있다
 
 

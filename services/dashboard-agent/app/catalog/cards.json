@@ -1,6 +1,6 @@
 {
   "$comment": "카드 카탈로그(유일한 원본). 화면(web-v2 agent/cards/cards.json은 이 파일의 복사본)·서버 검증(app/tools/catalog.py)·문서(scripts/gen_card_doc.py)가 모두 이 파일만 읽는다. 고친 뒤에는 version을 올리고 scripts/sync_catalog.sh로 화면에 복사한다.",
-  "version": "2026-12-14.3",
+  "version": "2026-12-14.4",
 
   "slots": {
     "scope": {
@@ -127,17 +127,6 @@
         { "slot": "condition", "required": true, "default": "exceed" },
         { "slot": "threshold", "required": true, "default": 90, "visibleWhen": { "condition": ["near"] } },
         { "slot": "period", "required": true, "only": ["latest", "today", "yesterday", "h24"], "default": "today" }
-      ]
-    },
-    {
-      "id": "signal", "category": "check", "title": "신호등", "job": "측정값 기준 정상·근접(기준 90% 이상)·초과·자료 없음이 몇 곳인지, 정상이 아닌 곳 목록(AI 판정 단계는 '곧 넘을 곳')",
-      "output": "table", "readiness": "ready", "engine": "db", "tool": "signal",
-      "slots": [
-        { "slot": "scope", "required": true, "only": ["favorites", "national", "region", "site_selected", "site_named"], "default": "favorites" },
-        { "slot": "name", "required": true, "visibleWhen": { "scope": ["site_named"] } },
-        { "slot": "region", "required": true, "visibleWhen": { "scope": ["region"] } },
-        { "slot": "pollutant", "required": true, "default": "nox" },
-        { "slot": "period", "required": true, "only": ["latest", "today", "yesterday"], "default": "latest" }
       ]
     },
     {
@@ -464,7 +453,6 @@
       { "id": "s_exceed_now", "title": "지금 초과", "hint": "전국 · NOx · 최근 값", "card": "attention", "args": { "scope": "national", "pollutant": "nox", "condition": "exceed", "period": "latest" }, "when": { "picked": false }, "count": "exceed", "group": "now" },
       { "id": "s_near_now", "title": "기준 90% 이상", "hint": "전국 · NOx · 최근 값", "card": "attention", "args": { "scope": "national", "pollutant": "nox", "condition": "near", "threshold": 90, "period": "latest" }, "when": { "picked": false }, "count": "near", "group": "now" },
       { "id": "s_missing", "title": "미수신 굴뚝", "hint": "전국 · 오늘", "card": "reception", "args": { "scope": "national", "pollutant": "nox", "period": "today", "view": "missing" }, "when": { "picked": false } },
-      { "id": "s_fav_signal", "title": "내 즐겨찾기 신호등", "hint": "즐겨찾기 · 지금", "card": "signal", "args": { "scope": "favorites", "pollutant": "nox", "period": "latest" }, "when": { "picked": false }, "needs": "favorites" },
       { "id": "s_rank_yday", "title": "어제 NOx 상위 5곳", "hint": "전국 · 최댓값", "card": "rank", "args": { "scope": "national", "pollutant": "nox", "period": "yesterday", "measure": "max", "direction": "high", "top_n": 5 }, "when": { "picked": false } },
       { "id": "s_exceed_month", "title": "이번 달 초과 이력", "hint": "전국 · 횟수", "card": "exceed", "args": { "show": "count", "scope": "national", "pollutant": "nox", "period": "month" }, "when": { "picked": false } },
 
@@ -525,10 +513,6 @@
       { "if": { "rows": "gte:1", "arg.direction": "eq:high" }, "card": "stack_summary", "args": {}, "keep": ["pollutant"], "target": "row0", "title": "{subject} 한 장 요약", "reason": "1위 굴뚝 자세히" },
       { "if": { "rows": "gte:1", "arg.direction": "eq:low" }, "card": "stack_summary", "args": {}, "keep": ["pollutant"], "target": "row0", "title": "{subject} 한 장 요약", "reason": "가장 낮은 굴뚝 자세히" }
     ],
-    "signal": [
-      { "if": { "rows": "gte:1", "arg.period": "in:today|yesterday" }, "card": "trend", "args": { "grain": "hour" }, "keep": ["pollutant", "period"], "target": "row0", "title": "{subject} {period} 추이", "reason": "가장 나쁜 곳이 언제부터 그랬는지" },
-      { "if": { "rows": "gte:1", "arg.period": "eq:latest" }, "card": "trend", "args": { "period": "h24", "grain": "hour" }, "keep": ["pollutant"], "target": "row0", "title": "{subject} 24시간 추이", "reason": "가장 나쁜 곳이 언제부터 그랬는지" }
-    ],
     "stack_summary": [
       { "if": { "rows.0.ratio_pct": "gte:90" }, "card": "trend", "args": { "period": "h24", "grain": "hour" }, "keep": ["scope", "name", "target", "pollutant"], "target": "same", "title": "{subject} 24시간 추이", "reason": "언제부터 올랐는지" },
       { "if": { "rows.0.value": "null" }, "card": "gaps", "args": { "period": "h24" }, "keep": ["scope", "name", "target", "pollutant"], "target": "same", "title": "{subject} 빈 구간", "reason": "값이 빈 칸이 있습니다" },
@@ -567,9 +551,7 @@
 
   "aliases": {
     "$comment": "예전 카드 id → 새 카드. 저장된 계획, 모델의 request_form(도구 이름으로 카드를 고른다)이 그대로 열리게 한다.",
-    "favorites": { "card": "signal", "args": { "scope": "favorites" } },
     "decision_status": { "card": "decision" },
-    "region_view": { "card": "signal", "args": { "scope": "region" } },
     "margin": { "card": "value", "args": { "measure": "margin" } },
     "when": { "card": "value", "args": { "measure": "peak_time" }, "drop": ["find", "level"] },
     "why_empty": { "card": "gaps" },

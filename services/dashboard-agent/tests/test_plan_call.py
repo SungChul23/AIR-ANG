@@ -298,16 +298,12 @@ def test_signal_latest_uses_the_most_recent_value_not_the_day_peak(pgdb):
     assert r.summary["counts"] == {"초과": 0, "근접": 1, "정상": 3, "자료 없음": 1} and r.summary["basis"] == "latest"
 
 
-def test_region_view_and_favorites_use_the_same_signal_with_their_own_scope(pgdb):
-    # 예전 '지역 현황'·'내 즐겨찾기'는 '신호등' 카드의 별칭: 같은 signal 도구에 범위만 다르다
-    r, prep = via_card(pgdb, "region_view", {"region": "경기", "pollutant": "nox", "period": "yesterday"})
-    assert (prep.tool, prep.args["scope"]) == ("signal", "region") and r.summary["n_stacks"] == 3 and r.summary["counts"]["초과"] == 1
-    f, prep = via_card(pgdb, "favorites", {"pollutant": "nox", "period": "yesterday"}, favorites=["S1"])
-    assert (prep.tool, prep.args["scope"]) == ("signal", "favorites") and f.summary["n_stacks"] == 2 and "즐겨찾기" in f.title
-    assert via_card(pgdb, "favorites", {}, favorites=[])[0].status == "empty"
-    assert via_card(pgdb, "region_view", {"pollutant": "nox"})[0].status == "error"  # 지역을 안 정함
-    # 별칭이 범위를 정하므로 예전 즐겨찾기 계획에 다른 범위가 실려 와도 즐겨찾기로 본다
-    assert via_card(pgdb, "favorites", {"scope": "national"}, favorites=["S1"])[1].args["scope"] == "favorites"
+def test_signal_card_is_gone_but_the_tool_stays(pgdb):
+    """12-14: 신호등 카드(와 별칭 region_view·favorites)는 뺐다. 도구는 에이전트 전용으로 남아 범위별로 센다."""
+    for old in ("signal", "region_view", "favorites"):
+        assert via_card(pgdb, old, {"pollutant": "nox"})[1].status == "error", old
+    r = run(pgdb, "signal", {"scope": "region", "region": "경기", "pollutant": "nox", "period": "yesterday"})
+    assert r.summary["n_stacks"] == 3 and r.summary["counts"]["초과"] == 1
 
 
 def test_exceed_history_counts_runs_not_slots(pgdb):
