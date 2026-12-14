@@ -467,19 +467,29 @@ def needs_check(db: Db, scope: Scope, items: list[str], period: Period, as_of: d
             x.update(extra, why=x["why"] + " + AI 사전 예측")
             continue
         m = now.get((d["stack_key"], d["item"]))
-        ai_only.append({"place": _name(d), "stack_key": d["stack_key"], "site_id": d["site_id"], "item": ITEM_LABEL[d["item"]], "why": "AI 사전 예측", "grade": grade_of(float(m["ratio_pct"])) if m else None,
+        # 실측 단계는 비운다: 위험 아래인 실측 단계(경고·주의)를 AI가 예측한 단계로 읽었다(12-14 G22). 실측 %는 그대로 둔다
+        ai_only.append({"place": _name(d), "stack_key": d["stack_key"], "site_id": d["site_id"], "item": ITEM_LABEL[d["item"]], "why": "AI 사전 예측", "grade": None,
                         "ratio": _pct(m["ratio_pct"]) if m else None, "at": m["measured_at"] if m else None, **extra})
     out.sort(key=lambda x: (-x["ratio"], x["stack_key"]))
     ai_only.sort(key=lambda x: (-(x["prob"] or 0), x["stack_key"]))
-    n_ai = len({x["stack_key"] for x in ai_only})
+    real_stage: dict[str, str] = {}  # 굴뚝마다 실측 단계 중 가장 높은 것 하나(초과·위험)
+    for x in out:
+        if x["stack_key"] not in real_stage or GRADE_RANK[x["grade"]] > GRADE_RANK[real_stage[x["stack_key"]]]:
+            real_stage[x["stack_key"]] = x["grade"]
+    by_stage = {s: n for s in ("초과", "위험") if (n := sum(1 for g in real_stage.values() if g == s))}
+    n_ai = len({x["stack_key"] for x in ai_only} - set(real_stage))  # AI 예측만 있는 굴뚝(실측 위험 이상인 굴뚝은 다른 물질의 예측이 있어도 실측으로 센다)
     both = [*out, *ai_only]
     half = MAX_ROWS - min(len(ai_only), MAX_ROWS // 2)  # 실측이 많아도 AI 예측이 표에서 빠지지 않게
     shown = [*out[:half], *ai_only[: MAX_ROWS - min(len(out), half)]]
     cols = [col("place", "굴뚝"), col("item", "물질"), col("why", "확인할 이유"), col("ratio", "최신 실측 기준 대비", "%"), col("grade", "실측 단계"), col("at", "실측 시각"), col("ai_ratio", "AI 판정 때 기준 대비", "%"), col("prob", "60분 안 90% 진입 점수", "%")]
     n_all = len({x["stack_key"] for x in both})
     top = f" 실측이 가장 높은 곳은 {out[0]['place']} {out[0]['item']} {out[0]['ratio']:g}%({out[0]['why']})입니다." if out else ""
-    summary = {"line": f"확인이 필요한 굴뚝은 {n_all}곳입니다: 실측 위험 이상 {n_real}곳, AI 사전 예측만 있는 곳 {len({x['stack_key'] for x in ai_only} - {x['stack_key'] for x in out})}곳.{top}" if both else "지금 실측 위험 이상이거나 AI가 위험 진입을 예측한 굴뚝은 없습니다.",
-               "n_hit_stacks": n_all, "n_hit_sites": len({x["site_id"] for x in both}), "n_measured": n_real, "n_ai_only": n_ai, "n_rows_total": len(both)}
+    real = f"실측 위험 이상 {n_real}곳" + (f"({' · '.join(f'{s} {n}곳' for s, n in by_stage.items())})" if by_stage else "")
+    ai_part = f"AI 사전 예측만 있는 곳 {n_ai}곳(지금 실측은 위험 아래이고, 60분 안에 기준의 90%에 들어설 것으로 예측됨)" if n_ai else "AI 사전 예측만 있는 곳 0곳"
+    cut = f" 표는 {len(shown)}줄만 보입니다(전체 {len(both)}줄). 수는 이 문장의 수를 씁니다." if len(shown) < len(both) else ""
+    summary = {"line": f"확인이 필요한 굴뚝은 {n_all}곳입니다: {real}, {ai_part}.{top}{cut}" if both else "지금 실측 위험 이상이거나 AI가 위험 진입을 예측한 굴뚝은 없습니다.",
+               "n_hit_stacks": n_all, "n_hit_sites": len({x["site_id"] for x in both}), "n_measured": n_real, **{f"n_measured_{s}": n for s, n in by_stage.items()}, "n_ai_only": n_ai,
+               "n_rows_total": len(both)}
     notices = ["실측은 측정 물질 전체, AI 사전 예측은 NOx·SOx만 있습니다. 예측은 60분 안에 기준의 90%에 들어설지에 대한 참고값입니다."]
     if ai_at is None:
         notices.append("AI 판정 자료가 없어 실측만 봤습니다.")
