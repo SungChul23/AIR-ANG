@@ -239,11 +239,12 @@ def _stage_split(d: dict[str, Any]) -> list[str]:
     top: dict[str, str] = {}
     for r in rows:  # 행은 비율이 높은 순서: 굴뚝의 첫 행이 가장 높은 단계다
         top.setdefault(r["stack_key"], r["grade"])
-    n = {g: sum(v == g for v in top.values()) for g in ("초과", "위험", "경고", "주의", "정상")}
+    s = d.get("summary") or {}
+    whole = s.get("stage_counts") if not s.get("condition") else None  # 조건 없이 범위 전체를 본 목록이면 전체 수가 있다(12-14 G24: 보인 40곳으로 '정상 21곳', 실제 230곳)
+    n = {g: int(whole.get(g) or 0) if whole else sum(v == g for v in top.values()) for g in ("초과", "위험", "경고", "주의", "정상")}
     if sum(1 for v in n.values() if v) < 2:
         return []
-    s = d.get("summary") or {}
-    shown = "" if int(s.get("n_hit_stacks") or len(top)) <= len(top) else f"(표에 보인 {len(top)}곳 기준)"
+    shown = "" if whole or int(s.get("n_hit_stacks") or len(top)) <= len(top) else f"(표에 보인 {len(top)}곳 기준)"
     return [f"이 목록의 단계별 굴뚝 수{shown}: " + " · ".join(f"{g} {k}곳" for g, k in n.items() if k)
             + ". 목록 전체를 한 단계 이름으로 부르지 않고 단계별 수를 그대로 쓴다. 초과는 기준 대비 100% 이상인 곳뿐이다"]
 
@@ -410,12 +411,28 @@ def _pinned(fixed: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]:
             "usage": {}, "stopReason": "tool_use"}
 
 
+def name_group_next(results: list[Any]) -> dict[str, Any] | None:
+    """이름이 여러 사업장에 걸려 묶어 답했으면 꼬리물기 1장: 그중 한 곳을 골라 굴뚝별 지금 값(사업장 카드)을 본다(12-14).
+    카드는 같은 이름으로 열려 후보 폼(이름 해석, plan_call)을 거친다. 모델을 쓰지 않는다."""
+    for r in results:
+        a = (getattr(r, "_plan", None) or {}).get("args") or {}
+        if r.status == "ok" and a.get("scope") == "sites_named" and a.get("name") and int((r.summary or {}).get("n_hit_sites") or 0) >= 2:
+            name = str(a["name"])
+            return {"title": f"'{name}' 사업장 하나 골라 보기", "reason": f"'{name}'로 찾은 사업장을 묶어 보았습니다. 한 곳을 골라 굴뚝별 지금 값을 봅니다.",
+                    "plan": {"card": "site", "args": {"show": "stacks", "scope": "site_named", "name": name, "period": "latest"}}, "key": f"name_group:{name}"}
+    return None
+
+
 def run(**kw: Any) -> dict[str, Any]:
     """답 글 뒤에, 폼·후보로 물을 것이 있으면 그 말을 붙인다. answered: 묻는 말을 뺀, 이미 답한 글."""
     out = _run(**kw)
     ask = out.get("form") or out.get("pick")
     if not ask:
+        if out.get("status") == "ok" and (nxt := name_group_next(out.pop("_done", []))):
+            out["next"] = nxt
+        out.pop("_done", None)
         return out
+    out.pop("_done", None)
     if out["status"] == "blocked":
         return {**out, "form": None, "pick": None}
     out["answered"] = out["text"]
@@ -702,6 +719,7 @@ def _run(*, g_text: str, inp: Any, out: dict[str, Any], tr: Any, led: Any, db: A
         law = f"{_runs_text(counted[0])}\n\n{law}"
     code_text = "\n\n".join(dict.fromkeys(render(r) for r in done if not _law_found(r) and r not in counted)) or "\n".join(dict.fromkeys(errors))
     out["result"] = out["results"][0] if out["results"] else None
+    out["_done"] = list(done)  # run이 꼬리물기를 고르는 데만 쓰고 지운다
     if (out.get("form") or out.get("pick")) and not done:
         return {**out, "text": ""}  # 묻는 말은 run이 붙인다
     if law and all(_law_found(r) for r in done):

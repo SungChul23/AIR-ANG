@@ -257,6 +257,24 @@ def test_one_target_is_named_not_looked_up_in_a_list(pgdb):
     assert r.status == "needs_input" and [o["id"] for o in r.needs["options"]] == ["S1", "S5"]
 
 
+def test_a_name_group_answer_offers_picking_one_site(pgdb):
+    """'포스코 지금 상태'는 묶어서 답하고, 꼬리물기 1장으로 한 곳을 골라 본다(12-14). 카드는 같은 이름으로 열려 후보 폼을 거친다."""
+    from app.tools import catalog as C
+    from app.tools.plan_call import Ctx, run_plan
+
+    class R:
+        def __init__(self, scope, n, status="ok"):
+            self.status, self.summary, self._plan = status, {"n_hit_sites": n}, {"tool": "compose", "args": {"scope": scope, "name": "가나"}}
+
+    nxt = loop_agent.name_group_next([R("sites_named", 2)])
+    prep = C.prepare(nxt["plan"])
+    assert prep.status == "ok" and prep.tool == "site_view" and "가나" in nxt["title"]
+    r = run_plan({"card": prep.tool, "args": prep.args}, Ctx(pgdb, NOW))
+    assert r.status == "needs_input" and [o["id"] for o in r.needs["options"]] == ["S1", "S5"]
+    assert loop_agent.name_group_next([R("sites_named", 1)]) is None  # 한 곳이면 고를 것이 없다
+    assert loop_agent.name_group_next([R("region", 5)]) is None and loop_agent.name_group_next([R("sites_named", 2, "error")]) is None
+
+
 def test_stage_count_by_place_stays_a_count(pgdb):
     """'시군구별 위험 이상 굴뚝 수'는 장소별 최고값이 아니라 장소별 수다(12-14 G23). 장소별 수를 더하면 전체 단계별 수·목록 수와 같다."""
     assert loop_tools.inner_calls("data_query", {"metric": "stage_count", "stage": "위험 이상", "by": "sigungu"})[0][0] == "stages"
@@ -1159,7 +1177,12 @@ def test_a_mixed_stage_list_is_counted_by_stage():
     assert any(x.startswith("이 목록의 단계별 굴뚝 수: 초과 2곳 · 위험 2곳.") for x in said)
     said = loop_agent.must_say({"tool": "compose", "rows": rows, "summary": {"n_hit_stacks": 22}})
     assert any("(표에 보인 4곳 기준)" in x for x in said)
-    one = [{"stack_key": "a|1", "grade": "초과", "subject": "a"}, {"stack_key": "b|2", "grade": "초과", "subject": "b"}]
+    whole = {"초과": 3, "위험": 2, "경고": 0, "주의": 1, "정상": 230, "값 없음": 102}  # 조건 없이 범위 전체를 본 목록: 보인 행이 아니라 전체 수(12-14 G24 '정상 21곳')
+    said = loop_agent.must_say({"tool": "compose", "rows": rows, "summary": {"n_hit_stacks": 265, "stage_counts": whole}})
+    assert any(x.startswith("이 목록의 단계별 굴뚝 수: 초과 3곳 · 위험 2곳 · 주의 1곳 · 정상 230곳.") for x in said)
+    said = loop_agent.must_say({"tool": "compose", "rows": rows, "summary": {"n_hit_stacks": 22, "stage_counts": whole, "condition": "위험 이상"}})
+    assert any("(표에 보인 4곳 기준)" in x for x in said)  # 조건으로 거른 목록의 전체 수는 범위 전체 수와 다르다
+    one =[{"stack_key": "a|1", "grade": "초과", "subject": "a"}, {"stack_key": "b|2", "grade": "초과", "subject": "b"}]
     assert not any("단계별" in x for x in loop_agent.must_say({"tool": "compose", "rows": one, "summary": {}}))  # 한 단계뿐이면 붙이지 않는다
     assert not any("단계별" in x for x in loop_agent.must_say({"tool": "compose", "rows": [{"item": "nox"}], "summary": {}}))  # 단계 없는 결과
 
