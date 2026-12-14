@@ -378,6 +378,12 @@ def _call_text(x: dict[str, Any]) -> str:
     return f"{x['name']}(" + ", ".join(f"{k}={'·'.join(map(str, v)) if isinstance(v, list) else v}" for k, v in (x.get("input") or {}).items() if v != []) + ")"
 
 
+def _pinned(fixed: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]:
+    """고정 조회를 모델 응답과 같은 모양으로(도구 호출만, 토큰 없음). 다음 호출의 대화에 그대로 들어간다."""
+    return {"output": {"message": {"role": "assistant", "content": [{"toolUse": {"toolUseId": f"fixed-{i}", "name": n, "input": a}} for i, (n, a) in enumerate(fixed, 1)]}},
+            "usage": {}, "stopReason": "tool_use"}
+
+
 def run(**kw: Any) -> dict[str, Any]:
     """답 글 뒤에, 폼·후보로 물을 것이 있으면 그 말을 붙인다. answered: 묻는 말을 뺀, 이미 답한 글."""
     out = _run(**kw)
@@ -496,6 +502,7 @@ def _run(*, g_text: str, inp: Any, out: dict[str, Any], tr: Any, led: Any, db: A
         facts.append(more)
         looked.append(more)
         messages[-1] = {"role": "user", "content": [{"text": f"{when}\n{g_text}\n\n{more}"}]}
+    fixed = getattr(inp, "fixed", None) if filled is None else None
     for turn in range(MAX_TURNS):
         spent = time.perf_counter() - t0
         late = turn > 0 and spent > time_budget_s()
@@ -510,14 +517,18 @@ def _run(*, g_text: str, inp: Any, out: dict[str, Any], tr: Any, led: Any, db: A
             messages = [*[{**m, "content": [c for c in m["content"] if "cachePoint" not in c]} for m in past],
                         {"role": "user", "content": [{"text": "\n\n".join([f"{when}\n{g_text}", *looked, WRITE_NOW + CODE_UNSEEN])}]}, *redo]
         t1 = time.perf_counter()
+        pinned = turn == 0 and bool(fixed)
         try:
-            try:
-                resp = _converse(bedrock, model_id, SYSTEM, messages, use, must_use_tool=must, max_tokens=ANSWER_TOKENS)
-            except Exception as e:  # noqa: BLE001 대화 캐시 지점이 거부되면 빼고 한 번 더
-                if "cache" not in str(e).lower():
-                    raise
-                messages = [{**m, "content": [c for c in m["content"] if "cachePoint" not in c]} for m in messages]
-                resp = _converse(bedrock, model_id, SYSTEM, messages, use, must_use_tool=must, max_tokens=ANSWER_TOKENS)
+            if pinned:  # 첫 화면 브리핑 질문: 모델이 고르지 않고 정해 둔 조회로 시작한다(app/briefing.py). 답 글은 다음 호출에서 모델이 쓴다
+                resp = _pinned(fixed)
+            else:
+                try:
+                    resp = _converse(bedrock, model_id, SYSTEM, messages, use, must_use_tool=must, max_tokens=ANSWER_TOKENS)
+                except Exception as e:  # noqa: BLE001 대화 캐시 지점이 거부되면 빼고 한 번 더
+                    if "cache" not in str(e).lower():
+                        raise
+                    messages = [{**m, "content": [c for c in m["content"] if "cachePoint" not in c]} for m in messages]
+                    resp = _converse(bedrock, model_id, SYSTEM, messages, use, must_use_tool=must, max_tokens=ANSWER_TOKENS)
         except Exception as e:  # noqa: BLE001
             out["model_down"] = type(e).__name__
             tr.add("bedrock", f"모델 {turn + 1}", f"실패({type(e).__name__})")
@@ -534,10 +545,13 @@ def _run(*, g_text: str, inp: Any, out: dict[str, Any], tr: Any, led: Any, db: A
         if cut:
             tr.add("code", "답 길이", f"{ANSWER_TOKENS}토큰에서 끊김")
         shown = "; ".join(_call_text(x) for x in uses) or "답 글"
-        led.calls.append({"n": turn + 1, "purpose": "loop", "tools": [{"tool": x["name"], "args": x.get("input") or {}} for x in uses], "text": _cut(mask_pii(text), 300),
+        led.calls.append({"n": turn + 1, "purpose": "fixed" if pinned else "loop", "tools": [{"tool": x["name"], "args": x.get("input") or {}} for x in uses], "text": _cut(mask_pii(text), 300),
                           "usage": {"in": int(u.get("inputTokens", 0)), "cache_read": int(u.get("cacheReadInputTokens", 0)), "cache_write": int(u.get("cacheWriteInputTokens", 0)),
                                     "out": int(u.get("outputTokens", 0))}})
-        tr.add("bedrock", f"모델 {turn + 1}", f"{shown} · {int((time.perf_counter() - t1) * 1000)}ms · 입력 {u.get('inputTokens', '?')}(캐시 {u.get('cacheReadInputTokens', 0)})")
+        if pinned:
+            tr.add("code", "고정 조회", f"첫 화면 브리핑 질문: {shown}")
+        else:
+            tr.add("bedrock", f"모델 {turn + 1}", f"{shown} · {int((time.perf_counter() - t1) * 1000)}ms · 입력 {u.get('inputTokens', '?')}(캐시 {u.get('cacheReadInputTokens', 0)})")
         if cut and (uses or not shortened and not last):  # 끊긴 글·끊긴 도구 칸은 쓰지 않는다
             shortened = True
             redo = [{"role": "assistant", "content": [{"text": text or "(끊김)"}]},
@@ -634,7 +648,7 @@ def _run(*, g_text: str, inp: Any, out: dict[str, Any], tr: Any, led: Any, db: A
                 judged |= kind == "law" and bool(set((x.get("input") or {}).get("situation") or []) & set(JUDGED))
             looked.append("[조회 결과] " + "\n".join(bodies))
         # 법령 부분 확인(12-11, app/law_check): 첫 차례에 측정값만 보고 법령은 부르지 않았으면, 사용자의 말에 법령 부분이 있는지 한 번 묻고 있으면 남은 조회로 표시한다
-        if (turn == 0 and filled is None and docs is not None and law_check.enabled() and not law_down and n_tools < MAX_TOOLS
+        if (turn == 0 and filled is None and not fixed and docs is not None and law_check.enabled() and not law_down and n_tools < MAX_TOOLS
                 and any(x["name"] in DATA_TOOLS for x in uses) and not any(x["name"] == "doc_search_law" for x in uses)
                 and "law" not in todo | covered and not (out.get("form") or out.get("pick"))):
             if part := _law_part(g_text, bedrock, model_id, led, tr):
