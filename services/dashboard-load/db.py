@@ -273,18 +273,30 @@ ON CONFLICT (obs_date, item) DO UPDATE SET
 """
 
 
-def refresh_daily_summaries(conn, days: list[date], now: datetime) -> None:
-    """관측 행은 읽기만 한다. 요약 두 표만 쓴다(FR-008·009)."""
-    if not days:
-        return
-    conn.run("BEGIN")
+def _rollback_quietly(conn) -> None:
+    """연결이 이미 끊겼으면 ROLLBACK도 실패한다. 그 오류가 원래 오류를 가리지 않게 삼킨다."""
     try:
-        conn.run(_STACK_SUMMARY, days=days, now=now)
-        conn.run(_NATIONAL_SUMMARY, days=days, now=now)
-        conn.run("COMMIT")
-    except Exception:
         conn.run("ROLLBACK")
-        raise
+    except (pg8000.exceptions.InterfaceError, OSError) as e:
+        print(f"rollback skipped: {type(e).__name__}")
+
+
+def refresh_daily_summaries(conn, days: list[date], now: datetime) -> None:
+    """관측 행은 읽기만 한다. 요약 두 표만 쓴다(FR-008·009).
+
+    날짜마다 따로 커밋한다. 7개 물질 backfill 뒤 다시 계산할 날짜가 40일을 넘자 한 번에 묶은
+    질의가 연결 시간 제한(60초)을 넘어 매일 실패했다(12-10~). 하루 단위면 질의가 짧고,
+    중간에 실패해도 앞 날짜는 남는다. 같은 날짜를 다시 계산해도 결과가 같다(UPSERT).
+    """
+    for day in sorted(set(days)):
+        conn.run("BEGIN")
+        try:
+            conn.run(_STACK_SUMMARY, days=[day], now=now)
+            conn.run(_NATIONAL_SUMMARY, days=[day], now=now)
+            conn.run("COMMIT")
+        except Exception:
+            _rollback_quietly(conn)
+            raise
 
 
 def summary_days(conn, today: date) -> list[date]:
