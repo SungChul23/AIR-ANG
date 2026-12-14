@@ -837,3 +837,11 @@ def test_a_site_with_many_stacks_offers_at_most_ten_and_says_how_to_ask(pgdb):
         assert "42개" in r.needs["message"] and "번호로 물어" in r.needs["message"]
     finally:
         c.execute("DELETE FROM ref.stack WHERE stack_key LIKE %s AND stack_code ~ '^[0-9]+$' AND stack_code::int >= 3", (f"{a}|{n}|%",))
+
+
+def test_site_stacks_at_the_latest_slot_say_now_value_not_mean(pgdb):
+    """12-14: 가장 최근 한 칸은 평균이 아니라 그 칸의 값이다('굴뚝별 평균'이 어색했다). 기간이면 그대로 평균."""
+    now, _prep = via_card(pgdb, "site", {"show": "stacks", "scope": "site_selected", "target": "S1", "pollutant": "nox", "period": "latest"})
+    assert now.title.endswith("굴뚝별 지금 값") and [c["label"] for c in now.to_dict()["columns"]][:3] == ["굴뚝", "지금 값", "기준 대비"]
+    day, _prep = via_card(pgdb, "site", {"show": "stacks", "scope": "site_selected", "target": "S1", "pollutant": "nox", "period": "yesterday", "measure": "mean"})
+    assert day.title.endswith("굴뚝별 평균")
