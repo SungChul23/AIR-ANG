@@ -18,7 +18,7 @@ import time
 from typing import Any
 
 from app import law_check
-from app.answer_check import misplaced, says_any, uncited_law, unpair, without_law
+from app.answer_check import measured_only, misplaced, says_any, uncited_law, unpair
 from app.loop_tools import ASKED, BadCall, covers, inner_calls, tool_specs
 
 MAX_TURNS = 4  # 모델 호출
@@ -53,6 +53,8 @@ BACKGROUND = {**dict.fromkeys(("now_status", "data", "surge", "period_report", "
 # 결과 첫 줄: 무엇을 본 결과인지. 예측하지 않는 것을 '없다'로 읽지 않게(12-10)
 LEAD = {"forecast": "예측한 것: 60분 안에 기준의 90%(위험)에 들어설지. 주의·경고에 들어설지는 예측하지 않으므로 그런 곳이 있는지 없는지 알 수 없다. '판정 때 비율'은 실측이다.\n"}
 LEAD["decision_status"] = LEAD["forecast"]
+# 12-14 H043: 지금 값 한 칸을 보고 '오늘 한 칸만 들어왔다'고 지어냈다. 이 결과로 알 수 없는 것을 적어 둔다
+LEAD["now_status"] = "본 것: 굴뚝·물질마다 가장 최근 정상 값 한 칸. 기간 동안 들어온 양·빈 칸·끊긴 횟수는 이 결과로 알 수 없다(data_query metric=missing으로 본다).\n"
 
 
 # 법령을 찾은 뒤 모델이 보는 글. 요약은 넘기지 않는다
@@ -607,7 +609,7 @@ def _run(*, g_text: str, inp: Any, out: dict[str, Any], tr: Any, led: Any, db: A
                 text = text.rpartition("\n")[0].rstrip()
                 text += "\n\n답이 길어 여기까지 적었습니다. 나머지는 아래 표를 보시거나 나눠서 물어 주십시오." if text else ""
             if law_down or any(_law_found(r) for r in done):
-                text = without_law(text)
+                text = measured_only(text, out["results"])
             only_law = bool(done) and all(_law_found(r) for r in done)  # 붙일 법령 글이 답의 전부다
             why = [] if only_law else wrong(text)[0]
             if filled is not None and not says_any(text, filled.result.to_dict()):
@@ -714,7 +716,7 @@ def _run(*, g_text: str, inp: Any, out: dict[str, Any], tr: Any, led: Any, db: A
 
     law = law_block(done)
     if law_down:  # 찾지 못한 법령을 모델이 기억으로 쓴다(12-10 운영: 원문에 없는 '2차 과태료'). 조회한 것이 없으면 실패했다는 말뿐이다
-        answer, said_without = (without_law(answer) if done else ""), False
+        answer, said_without = (measured_only(answer, out["results"]) if done else ""), False
     if law and counted:
         law = f"{_runs_text(counted[0])}\n\n{law}"
     code_text = "\n\n".join(dict.fromkeys(render(r) for r in done if not _law_found(r) and r not in counted)) or "\n".join(dict.fromkeys(errors))

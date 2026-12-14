@@ -22,7 +22,6 @@ _VAL = re.compile(r"(?:(?P<lo>\d[\d,]*(?:\.\d+)?)\s*%?\s*[–~∼-]\s*)?(?P<v>\d
 _ITEM = re.compile(r"(?<![A-Za-z가-힣])(?:(?P<nox>NOx|질소산화물)|(?P<sox>SOx|황산화물)|(?P<tsp>TSP|먼지)|(?P<hcl>HCl|염화수소)|(?P<nh3>NH3|암모니아)|(?P<hf>HF|불화수소)|(?P<co>CO|일산화탄소))(?![A-Za-z0-9])", re.I)
 _STAGE_PCT = {70.0, 80.0, 90.0, 100.0}  # 단계의 경계는 어느 굴뚝의 값이 아니다
 _ARTICLE = re.compile(r"제\s*\d+\s*조(?:의\s*\d+)?|별표\s*\d+|[가-힣]+보전법")
-_LAW = re.compile(r"위반|행정처분|벌금|과태료|부과금|개선명령|개선계획서|조업정지|연속 \d+회|법령|보전법|[1-5]차\s*(?:위반|처분|:)")
 _NO_OVER = re.compile(r"[,(:–—-]\s*초과[^,.]{0,8}없")  # 언제인지 말하지 않은 '초과 없음'. '오늘은 초과 없음'은 다른 때의 이야기일 수 있다
 
 
@@ -177,12 +176,25 @@ def uncited_law(text: str, facts: str) -> list[int]:
     return [n for n, line in enumerate(text.split("\n")) if any(re.sub(r"\s", "", x) not in have for x in _ARTICLE.findall(line))]
 
 
-def without_law(text: str) -> str:
-    """법령 요약을 코드가 붙일 때, 모델이 따로 쓴 법령 판단 문장을 뺀다(측정값이 든 문장은 둔다)."""
+_COUNT = re.compile(r"\d[\d,]*\s*(?:곳|개|번|칸|건)")  # 조회로 센 수
+_WHEN = re.compile(r"측정분|측정 시각|\d{1,2}:\d\d|(?<!별)표(?:와|에|를|는|처럼)")  # 측정 시각, 조회 표를 가리키는 말(법령의 '별표'는 아니다)
+
+
+def measured_only(text: str, results: list[dict[str, Any]]) -> str:
+    """법령 요약을 코드가 붙이는 답: 모델 글에서 조회한 측정 사실에 닿는 문장만 남긴다.
+    닿는다 = 결과의 굴뚝·사업장 이름, 측정값(%·ppm·mg), 센 수(곳·개·번·칸), 측정 시각, 조회 표를 가리키는 말 중 하나가 있다.
+    법 내용은 낱말 목록으로 거르지 않는다(12-14 H077: 목록에 없는 '보고 기한 1시간 이내'를 지어내 남았다)."""
+    stacks = {r.stack for r in index(results) if r.stack}
+    names = sorted(stacks | {s for x in stacks if (s := re.sub(r"굴뚝\S*$", "", x))}, key=len, reverse=True)
+
+    def held(p: str) -> bool:
+        flat = norm(p.replace("**", ""))
+        return bool(_VAL.search(p) or _COUNT.search(p) or _WHEN.search(p) or any(n and n in flat for n in names))
+
     out = []
     for line in text.split("\n"):
         parts = re.split(r"(?<=다\.)\s+", line)
-        keep = [p for p in parts if not _LAW.search(p) or _VAL.search(p)]
+        keep = [p for p in parts if held(p)]
         if keep or not line.strip():
             out.append(line if len(keep) == len(parts) else " ".join(keep))
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()

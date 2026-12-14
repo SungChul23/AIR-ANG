@@ -485,6 +485,14 @@ def test_prediction_result_starts_with_what_is_predicted():
     assert body["answer"].startswith("예측한 것: 60분 안에") and "60분 안 위험 진입을 예측한 곳" in body["counts"]
 
 
+def test_now_result_says_it_cannot_tell_how_much_came_in():
+    """12-14 H043: 지금 값 한 칸으로 '오늘 한 칸만 들어왔다'고 지어냈다. 들어온 양은 수신 조회로 본다고 결과가 먼저 말한다."""
+    from app.tools.core import ToolResult
+
+    body = json.loads(loop_agent._for_model(ToolResult("now_status", "ok", "가나 굴뚝 1 지금 상태"), "표"))
+    assert body["answer"].startswith("본 것: 굴뚝·물질마다 가장 최근") and "metric=missing" in body["answer"]
+
+
 # ── 실제 Haiku가 한 호출(12-10 확인 27문항, 이름만 가상으로) ──
 def test_long_answer_is_never_sent_cut(pgdb, loop_on):
     q = _tu("data_query", metric="events")
