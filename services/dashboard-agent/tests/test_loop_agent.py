@@ -788,7 +788,30 @@ def test_a_stage_list_tells_what_is_above_it(pgdb):
     r = call(pgdb, *one("data_query", metric="latest_ratio", stage="주의", sort="high", limit=1))
     want = {g: counts[f"n_{g}"] for g in ("초과", "위험", "경고") if counts[f"n_{g}"]}
     assert want and r.summary["higher"] == want and any("더 높은 단계" in m for m in loop_agent.must_say(r.to_dict()))
+    # 12-14 R19: '경고 이상'을 경고 하나로 조회하고 경고 수만 답했다. 더 높은 단계까지 더한 수를 결과가 준다(모델이 더하지 않게)
+    total = int(r.summary["n_hit_stacks"]) + sum(want.values())
+    assert any(f"'~ 이상'을 물었으면 더 높은 단계까지 모두 {total}곳이다" in m for m in loop_agent.must_say(r.to_dict()))
     assert "higher" not in call(pgdb, *one("data_query", metric="latest_ratio", stage="정상")).summary
+
+
+def test_an_or_above_list_is_split_by_stage_over_every_hit_not_the_shown_rows(pgdb):
+    """12-14 R16: 기간 최고 위험 이상 78곳(표 40곳)을 '초과 78곳'이라 했다. 단계별 수를 40행이 아니라 조건에 든 전체로 준다."""
+    split = []
+    for a in ({"metric": "max_ratio", "period": "week", "stage": "주의 이상"}, {"metric": "latest_ratio", "stage": "주의 이상"}, {"metric": "stage_count", "stage": "주의 이상"}):
+        r = ask_data(pgdb, **a)
+        s = r.summary
+        if r.status != "ok" or "hit_stages" not in s:
+            continue
+        split.append(a["metric"])
+        assert sum(s["hit_stages"].values()) == int(s["n_hit_stacks"]), a
+        said = loop_agent.must_say(r.to_dict())
+        if sum(1 for v in s["hit_stages"].values() if v) >= 2:
+            assert any(x.startswith("이 목록의 단계별 굴뚝 수: ") and "표에 보인" not in x for x in said), a
+    assert {"max_ratio", "latest_ratio"} <= set(split), split  # 기간 최고·지금 모두 나눠 센다
+    assert "hit_stages" not in ask_data(pgdb, metric="latest_ratio", stage="초과").summary  # 한 단계 조건은 나누지 않는다
+    assert "hit_stages" not in ask_data(pgdb, metric="latest_ratio", sort="high", limit=5).summary  # 조건 없는 순위
+    said = loop_agent.must_say({"tool": "compose", "rows": [{"stack_key": "a|1", "v": 120.0}], "summary": {"n_hit_stacks": 78, "condition": "위험 이상", "hit_stages": {"초과": 58, "위험": 20}}})
+    assert any(x.startswith("이 목록의 단계별 굴뚝 수: 초과 58곳 · 위험 20곳.") for x in said)  # 행에 단계가 없어도(기간 최고) 전체 수로 말한다
 
 
 def test_law_answer_may_repeat_the_percent_it_was_asked_about():

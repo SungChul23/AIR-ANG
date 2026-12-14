@@ -54,7 +54,7 @@ BACKGROUND = {**dict.fromkeys(("now_status", "data", "surge", "period_report", "
 LEAD = {"forecast": "예측한 것: 60분 안에 기준의 90%(위험)에 들어설지. 주의·경고에 들어설지는 예측하지 않으므로 그런 곳이 있는지 없는지 알 수 없다. '판정 때 비율'은 실측이다.\n"}
 LEAD["decision_status"] = LEAD["forecast"]
 # 12-14 H043: 지금 값 한 칸을 보고 '오늘 한 칸만 들어왔다'고 지어냈다. 이 결과로 알 수 없는 것을 적어 둔다
-LEAD["now_status"] = "본 것: 굴뚝·물질마다 가장 최근 정상 값 한 칸. 기간 동안 들어온 양·빈 칸·끊긴 횟수는 이 결과로 알 수 없다(data_query metric=missing으로 본다).\n"
+LEAD["now_status"] = "본 것: 굴뚝·물질마다 가장 최근 정상 값 한 칸. 기간 동안 들어온 양·빈 칸·끊긴 횟수는 이 결과로 알 수 없다. 그것을 물었으면 data_query metric=missing을 이어서 부른다.\n"
 
 
 # 법령을 찾은 뒤 모델이 보는 글. 요약은 넘기지 않는다
@@ -216,7 +216,9 @@ def must_say(d: dict[str, Any]) -> list[str]:
     if s.get("condition") and n_all > n_seen > 0:
         out.append(f"조건({s['condition']})에 맞는 굴뚝은 모두 {n_all}곳이다(전부 조회했고, 표에는 앞 {n_seen}곳을 보인다)")
     if s.get("higher"):
-        out.append(f"이 목록에는 더 높은 단계({', '.join(f'{k} {n}곳' for k, n in s['higher'].items())})가 없다. 가장 높은 곳이나 초과한 곳을 물었으면 stage를 비우거나 초과로 다시 조회한다")
+        up = s["higher"]
+        out.append(f"이 목록에는 더 높은 단계({', '.join(f'{k} {n}곳' for k, n in up.items())})가 없다. "
+                   f"'~ 이상'을 물었으면 더 높은 단계까지 모두 {int(s.get('n_hit_stacks') or 0) + sum(up.values())}곳이다. 가장 높은 곳이나 초과한 곳을 물었으면 stage를 비우거나 초과로 다시 조회한다")
     if d.get("tool") == "decision_status" and (none := [f"{r.get('stack') or ''} {r.get('item') or ''}".strip() for r in rows if str(r.get("score") or "").startswith("예측 없음") and r.get("pred_pct") is None]):
         out.append(f"AI 예측이 없는 것: {_names(none, 8, '건')}. 예측이 없다고 말하고, 유지된다거나 괜찮을 것이라고 하지 않는다")
     sec = s.get("sections") or {}
@@ -236,13 +238,14 @@ def _stage_split(d: dict[str, Any]) -> list[str]:
     """단계가 섞인 굴뚝 목록의 단계별 수(12-14 실측: 위험 이상 22곳을 '초과 22곳'이라고 했다. 실제 초과 11·위험 11).
     굴뚝마다 가장 높은 단계 하나로 센다. 굴뚝 하나의 현재값(now_status)은 위에서 따로 센다."""
     rows = d.get("rows") or []
-    if d.get("tool") == "now_status" or not rows or not all(r.get("grade") and r.get("stack_key") for r in rows):
+    if d.get("tool") == "now_status" or not rows or not (d.get("summary") or {}).get("hit_stages") and not all(r.get("grade") and r.get("stack_key") for r in rows):
         return []
     top: dict[str, str] = {}
     for r in rows:  # 행은 비율이 높은 순서: 굴뚝의 첫 행이 가장 높은 단계다
-        top.setdefault(r["stack_key"], r["grade"])
+        if r.get("grade") and r.get("stack_key"):  # 전체 수(hit_stages)로 셀 때는 행에 단계가 없을 수 있다(기간 최고)
+            top.setdefault(r["stack_key"], r["grade"])
     s = d.get("summary") or {}
-    whole = s.get("stage_counts") if not s.get("condition") else None  # 조건 없이 범위 전체를 본 목록이면 전체 수가 있다(12-14 G24: 보인 40곳으로 '정상 21곳', 실제 230곳)
+    whole = s.get("hit_stages") or (s.get("stage_counts") if not s.get("condition") else None)  # 조건 없이 범위 전체를 본 목록이면 전체 수가 있다(12-14 G24: 보인 40곳으로 '정상 21곳', 실제 230곳)
     n = {g: int(whole.get(g) or 0) if whole else sum(v == g for v in top.values()) for g in ("초과", "위험", "경고", "주의", "정상")}
     if sum(1 for v in n.values() if v) < 2:
         return []

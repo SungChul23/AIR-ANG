@@ -165,6 +165,10 @@ def compose(db: Db, scope: Scope, items: list[str], period: Period, as_of: datet
     also = per_stack and metric == "ratio" and bool(having)  # 조건으로 거른 목록: 굴뚝마다 한 줄이되 조건에 든 물질은 모두 적는다(12-10 팀 시험: 74곳인데 76줄)
     hits = ", array_agg(g1) OVER (PARTITION BY stack_key) AS hit_items, array_agg(v) OVER (PARTITION BY stack_key) AS hit_vals" if also else ""
     n_all = "(SELECT count(*) FROM q WHERE v IS NOT NULL) AS n_all" + (", (SELECT count(DISTINCT stack_key) FROM q WHERE v IS NOT NULL) AS n_all_stacks, (SELECT count(DISTINCT n_site_key) FROM q WHERE v IS NOT NULL) AS n_all_sites" if "stack" in by else "")
+    # '~ 이상' 조건이면 든 굴뚝을 가장 높은 단계 하나로 나눠 센다(40행이 아니라 전체. 12-14 R16: 위험 이상 78곳을 '초과 78곳'이라 했다)
+    split = [g for g, _low in GRADES if GRADE_RANK[g] >= GRADE_RANK[grade]] if grade and or_above and metric == "ratio" and "stack" in by and sort != "low" and not every and not timed else []
+    if split:
+        n_all += ", " + ", ".join(f"(SELECT count(*) FILTER (WHERE {grade_sql('v', g, False)}) FROM (SELECT stack_key, max(v) AS v FROM q WHERE v IS NOT NULL GROUP BY stack_key) z) AS hs{i}" for i, g in enumerate(split))
     gcols = (gsel + ", ") if gsel else ""
     group = f"GROUP BY {gby}" if gby else ""
     sql = f"""{base}{extra_ctes},
@@ -243,6 +247,8 @@ def compose(db: Db, scope: Scope, items: list[str], period: Period, as_of: datet
         summary["n_rows_total"] = int(rows[0]["n_all"])
         if "stack" in by:
             summary.update(n_hit_stacks=int(rows[0]["n_all_stacks"]), n_hit_sites=int(rows[0]["n_all_sites"]))
+        if split:
+            summary["hit_stages"] = {g: int(rows[0][f"hs{i}"]) for i, g in enumerate(split)}
     if out and not timed:
         summary["top"] = {**{heads[i]: out[0][f"g{i}"] for i in range(len(by))}, "값": out[0]["v"]}
     notices = [f"허용기준을 {scale:g}배로 바꿨다고 가정한 계산입니다(실제 기준·판정이 아닙니다)."] if scale else []
