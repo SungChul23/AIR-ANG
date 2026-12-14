@@ -1190,7 +1190,8 @@ def test_exceeded_words_mean_only_the_exceed_stage():
     q, stage = spec["description"], spec["inputSchema"]["json"]["properties"]["stage"]["description"]
     # 12-14 11회차: 단계의 뜻이 고정 글 어디에도 없어 '초과'에 넓어 보이는 '위험 이상'을 골랐다. 정의는 문턱 상수에서 만든 한 글(STAGE_TEXT)
     assert STAGE_TEXT in stage and "'초과·기준 넘은'은 초과(위험 이상이 아니다)" in stage and "위험 90% 이상 100% 미만(아직 기준을 넘지 않음)" in STAGE_TEXT
-    assert "'이번 주 초과한 곳'" in q and "stage=초과만" not in q
+    # 12-14 13회차(첫 호출 시험): data_query 문장을 '지금 그 단계=latest_ratio, 기간 중=events'로 바꾸니 '경고'를 주의로, '현재 초과·위험'을 급등·횟수로 골랐다. 옛 문장으로 둔다
+    assert "'지금 초과한·기준 넘은 곳'은 latest_ratio에 stage=초과만" in q and "기간 중 그 단계에 든 곳" not in q and "값 없음=" not in stage
     assert "%" not in q  # 도구 설명(칸 설명 말고)의 숫자는 답 검사가 '아는 사실'로 본다(no_lookup의 지어낸 '90%'가 통과했다)
     assert "'넘었거나 가까운 곳'은 stage=위험 이상" not in q
 

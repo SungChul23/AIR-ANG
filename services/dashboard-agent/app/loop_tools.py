@@ -92,7 +92,7 @@ TOOLS: list[tuple[str, str, dict[str, Any], list[str]]] = [
     ("data_query",
      "실측 자료를 기간·장소·지표로 집계한다. 순위, 조건에 맞는 곳, 몇 곳·몇 번, 추이, 지역별 묶기, 두 시점 비교에 쓴다. "
      "장소 칸(target·name_contains·region·favorites)은 하나만 쓰고, 모두 비우면 전국이다. "
-     "지금 그 단계인 곳은 latest_ratio에, 기간 중 그 단계에 든 곳·횟수('이번 주 초과한 곳'·'어제 경고 몇 번')는 events에 stage를 쓴다. '가장 높은 곳'은 ratio 지표로 본다(허용기준이 굴뚝마다 다르다). "
+     "'지금 초과한·기준 넘은 곳'은 latest_ratio에 stage=초과만, 가까운 곳까지 물으면 stage=위험 이상, '어제 초과한 곳'·'경고 몇 번'은 events에 stage다. '가장 높은 곳'은 ratio 지표로 본다(허용기준이 굴뚝마다 다르다). "
      "한 곳의 현재는 data_status, 앞으로 넘을 곳은 ai_prediction이다. 두 장소 비교는 장소마다 한 번씩 부른다. "
      "\n"
      '예: 일주일 동안 경기도에서 초과가 잦은 굴뚝 5곳 → {"region":"경기도","period":"week","metric":"events","stage":"초과","limit":5}\n'
@@ -108,7 +108,7 @@ TOOLS: list[tuple[str, str, dict[str, Any], list[str]]] = [
       "last_hours": {"type": "integer", "minimum": 1, "maximum": 168, "description": "최근 몇 시간(3일이면 72)."},
       "by": _s("묶는 단위. 비우면 굴뚝별. site는 사업장을 물었을 때. time=시간 흐름(추이), hour_of_day=0~23시별.", BY),
       "stage": _s(f"이 단계인 곳만. ratio 지표·events·surge에 쓴다. {STAGE_TEXT} 'X 이상'은 X부터 초과까지 모두다. "
-                    "'초과·기준 넘은'은 초과(위험 이상이 아니다), '경고 이상'은 경고 이상. 정상=재는 물질이 모두 정상, 값 없음=측정값이 없음.", STAGES),
+                    "'초과·기준 넘은'은 초과(위험 이상이 아니다), '경고 이상'은 경고 이상. 정상=재는 물질이 모두 정상.", STAGES),
       "at_least_pct": {"type": "number", "description": "기준 대비 이 % 이상. 숫자를 말했을 때만."},
       "below_pct": {"type": "number", "description": "기준 대비 이 % 미만. max_ratio와 쓰면 기간 내내 미만이던 곳."},
       "order_by": _s("events·missing의 순서. times=횟수, total=칸 수, longest=가장 긴 구간.", ORDER),
