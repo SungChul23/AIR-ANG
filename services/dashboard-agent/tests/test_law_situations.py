@@ -20,7 +20,7 @@ def test_every_situation_node_points_at_existing_text():
         for law, jo, sel in nodes:
             got = ls.pick(law, jo, sel)
             assert got and all(t for _w, t in got), (name, law, jo, sel)
-            if sel and not sel.startswith(("kw:", "span:", "row:")):
+            if sel and not sel.startswith(("kw:", "span:", "row:", "rows:")):
                 assert got[0][0] != ls.tree()[law][jo]["label"], (name, law, jo, sel)  # 조 전체로 물러나지 않았다
 
 
@@ -120,3 +120,41 @@ def test_act_sanction_map_keeps_only_the_asked_sanction_or_all_if_the_act_has_no
     over = [h.cite() for h in ls.local_hits(["exceed"], ["벌칙"], mode="act_sanction")[0]]  # 초과에는 벌칙 조문이 없다 → 초과의 제재를 모두
     assert any("별표36" in c for c in over) and any("제35조" in c for c in over)
     assert ls.local_hits(["exceed"], mode="v1")[0] == ls.local_hits(["exceed"])[0]  # 기본은 지금 지도
+
+
+def test_exceed_brings_what_the_operator_must_do_after():
+    """초과 뒤 할 일: 계획서 제출(제21조①)·이행 보고(제22조①)·명령 전 스스로 계획서(제21조④). 12-12 N3: '보고 의무'에 이행 보고를 못 말했다."""
+    for mode in ("v1", "act"):
+        text = "".join(h.text for h in ls.local_hits(["exceed"], mode=mode)[0])
+        assert "15일 이내" in text and "이행한 경우에는 지체 없이" in text and "배출할 우려가 있는 경우" in text, mode
+
+
+def test_annex15_rows_match_the_original_text():
+    """칸 이름을 붙인 별표 15 행(law_data/annex15_rows.json)의 위반사항·근거·금액이 원문 사본에 그대로 있다."""
+    import re
+
+    norm = lambda s: re.sub(r"[ㆍᆞ·]", "·", re.sub(r"\s", "", s))  # noqa: E731 원문 사본은 가운뎃점이 여러 글자다
+    raw = norm(ls._laws()["decree"]["annexes"]["별표15"]["text"])
+    rows = ls._rows("decree", "별표15")
+    assert len(rows) >= 10 and {rid for rid, r in rows.items() if r.get("tms")} == {"2.라", "2.마", "2.바"}
+    for rid, r in rows.items():
+        assert norm(rid.split(".")[1] + "." + r["what"] + r["law"] + "".join(x.removesuffix("만원") for x in r["steps"])) in raw, rid
+
+
+def test_fine_brings_the_amounts_and_the_repeat_rule():
+    """12-14 브리핑: '별표 15 과태료 기준'에 일반기준만 답하고 금액은 '별표에 정해져 있다'고 했다."""
+    text = "".join(h.text for h in ls.local_hits(["fine"])[0])
+    assert "제2호마목 법 제32조제4항을 위반하여 운영·관리기준을 지키지 않은 경우 (근거 법령: 법 제94조제3항제4호) — 1차 위반: 200만원 / 2차 위반: 200만원 / 3차 이상 위반: 200만원" in text
+    assert "최근 1년간 같은 위반" in text and "자동차" not in text
+    assert ls.row_label("2.마") == "제2호마목" and ls.row_label("2.나.6.나") == "제2호나목6)나)"
+
+
+def test_naming_annex15_brings_its_rows_even_when_the_situation_is_wrong():
+    """12-14 브리핑: 상황을 초과부과금(charge)으로 잘못 골라도 질문이 별표 15를 지목하면 금액 행이 들어간다."""
+    from app import rag_query as rq
+
+    titles = [h.meta["title_ko"] for h in ls.named_hits(rq.find_targets("대기환경보전법 시행령 별표 15 과태료 부과 기준을 알려줘"))]
+    assert titles == ["대기환경보전법 시행령 별표15 제1호가목·나목(가중 기준)", "대기환경보전법 시행령 별표15 제2호 개별기준(굴뚝 자동측정기기 행)"]
+    assert ls.named_hits(rq.find_targets("시행령 별표 1의3 사업장 분류")) == []
+    sent = "".join(h.text for h in ls.local_hits(["not_sent"], mode="act")[0])
+    assert "제2호마목" in sent and "200만원" in sent  # 행위 지도에서도 미전송의 과태료 금액
