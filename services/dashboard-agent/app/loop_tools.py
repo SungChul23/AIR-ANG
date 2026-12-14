@@ -13,7 +13,7 @@ from typing import Any
 
 from app.law_check import LAW_USE  # 법령 질문의 정의는 한 곳
 from app.law_situations import SANCTIONS, map_mode, menu, situation_names
-from app.tools.core import ALL_ITEMS
+from app.tools.core import ALL_ITEMS, STAGE_TEXT
 
 # 한 번에 여러 가지를 물었을 때 조회를 빠뜨리지 않게(12-10): 모델이 첫 조회에 함께 물은 것을 적고, 남은 것은 코드가 센다
 ASKED = {"trend": "추이(data_query, by=time이나 day)", "info": "사업장 정보(data_info)", "prediction": "AI 예측(ai_prediction)", "law": "법령(doc_search_law)", "report": "보고서(make_report)"}
@@ -85,14 +85,14 @@ _SANCTION = {"sanction": {"type": "array", "items": {"type": "string", "enum": l
 TOOLS: list[tuple[str, str, dict[str, Any], list[str]]] = [
     ("data_status",
      "사업장이나 굴뚝 하나의 지금 상태를 본다. 재는 물질마다 최신 값, 허용기준, 기준 대비 %, 단계, 측정 상태, 측정 시각을 돌려준다. "
-     "'가나에너지 지금 어때?', '1번 굴뚝 NOx 값', '왜 값이 안 나와?'처럼 이름을 말하고 현재를 물을 때 쓴다. "
+     "'가나에너지 지금 어때?', '1번 굴뚝 NOx 값', '지금 값이 왜 안 나와?'처럼 이름을 말하고 현재를 물을 때 쓴다. 기간 동안 들어온 양·빈 칸은 data_query의 missing이다. "
      "어제·지난주 같은 지난 기간이나 여러 곳·순위는 data_query를 쓴다. 최신 칸이 정상이 아니면 값 대신 상태와 마지막 정상 값이 온다. "
      '예: {"target":"가나에너지 1번 굴뚝","item":"nox"}',
      {"target": _TARGET, "item": _ITEM}, []),
     ("data_query",
      "실측 자료를 기간·장소·지표로 집계한다. 순위, 조건에 맞는 곳, 몇 곳·몇 번, 추이, 지역별 묶기, 두 시점 비교에 쓴다. "
      "장소 칸(target·name_contains·region·favorites)은 하나만 쓰고, 모두 비우면 전국이다. "
-     "'지금 초과한·기준 넘은 곳'은 latest_ratio에 stage=초과만, 가까운 곳까지 물으면 stage=위험 이상, '어제 초과한 곳'·'경고 몇 번'은 events에 stage다. '가장 높은 곳'은 ratio 지표로 본다(허용기준이 굴뚝마다 다르다). "
+     "지금 그 단계인 곳은 latest_ratio에, 기간 중 그 단계에 든 곳·횟수('이번 주 초과한 곳'·'어제 경고 몇 번')는 events에 stage를 쓴다. '가장 높은 곳'은 ratio 지표로 본다(허용기준이 굴뚝마다 다르다). "
      "한 곳의 현재는 data_status, 앞으로 넘을 곳은 ai_prediction이다. 두 장소 비교는 장소마다 한 번씩 부른다. "
      "\n"
      '예: 일주일 동안 경기도에서 초과가 잦은 굴뚝 5곳 → {"region":"경기도","period":"week","metric":"events","stage":"초과","limit":5}\n'
@@ -101,13 +101,14 @@ TOOLS: list[tuple[str, str, dict[str, Any], list[str]]] = [
      {"asked": {"type": "array", "items": {"type": "string", "enum": list(ASKED)}, "maxItems": len(ASKED),
                 "description": "이 호출 말고 따로 함께 물은 것만. trend=추이, info=사업장 정보, prediction=예측, law=법령·벌금, report=보고서. 없으면 []."},
       "metric": _s("*_ratio=허용기준 대비 %, *_value=농도(latest=최신 칸, avg=평균, max=최고, lowest=최저). stage_count=단계별 굴뚝 수. "
-                   "events=stage나 %에 든 횟수·칸 수·지속 시간(비우면 초과), events_new=기간에 새로 초과한 곳. missing=값이 끊긴 횟수·빈 칸·비율·가장 긴 구간. "
+                   "events=stage나 %에 든 횟수·칸 수·지속 시간(비우면 초과), events_new=기간에 새로 초과한 곳. missing=수신('데이터 얼마나 들어왔어')·값이 끊긴 횟수·빈 칸·비율·가장 긴 구간. "
                    "change=기간 처음과 끝의 차이, surge=급등해 지금도 높은 곳('상승 조짐'). needs_check=지금 확인할 굴뚝(실측 위험 이상과 AI 사전 예측).", list(METRICS)),
       "target": _TARGET, "name_contains": _NAMES, "region": _REGION, "favorites": _FAV, "item": _ITEM, "period": _PERIOD, "date_from": _FROM, "date_to": _TO,
       "time_from": _s("시작 시각 HH:MM."), "time_to": _s("끝 시각. 시각 하나('어제 오후 3시')면 time_from과 같게 쓴다."),
       "last_hours": {"type": "integer", "minimum": 1, "maximum": 168, "description": "최근 몇 시간(3일이면 72)."},
       "by": _s("묶는 단위. 비우면 굴뚝별. site는 사업장을 물었을 때. time=시간 흐름(추이), hour_of_day=0~23시별.", BY),
-      "stage": _s("이 단계인 곳만. ratio 지표·events·surge에 쓴다. 정상=재는 물질이 모두 정상.", STAGES),
+      "stage": _s(f"이 단계인 곳만. ratio 지표·events·surge에 쓴다. {STAGE_TEXT} 'X 이상'은 X부터 초과까지 모두다. "
+                    "'초과·기준 넘은'은 초과(위험 이상이 아니다), '경고 이상'은 경고 이상. 정상=재는 물질이 모두 정상, 값 없음=측정값이 없음.", STAGES),
       "at_least_pct": {"type": "number", "description": "기준 대비 이 % 이상. 숫자를 말했을 때만."},
       "below_pct": {"type": "number", "description": "기준 대비 이 % 미만. max_ratio와 쓰면 기간 내내 미만이던 곳."},
       "order_by": _s("events·missing의 순서. times=횟수, total=칸 수, longest=가장 긴 구간.", ORDER),

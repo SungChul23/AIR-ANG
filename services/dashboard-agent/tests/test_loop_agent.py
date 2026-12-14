@@ -17,7 +17,7 @@ from tests.test_report_items import seven  # noqa: F401 HCl·먼지가 있는 �
 SYSTEM_MAX = 500
 DESC_MIN, DESC_MAX = 200, 750
 TOOLS_COUNT = 8
-FIXED_MAX = 10700  # 시스템 + 도구 정의 글자 수(12-11: 10,600 → 10,700, 도구 경계 문구)
+FIXED_MAX = 11100  # 시스템 + 도구 정의 글자 수(12-11: 10,600 → 10,700, 도구 경계 문구. 12-14: → 11,100, 단계 정의·수신 말)
 # 예시를 두지 않는 도구: 검색어를 자유 글로 쓰는 도구는 예시 문장을 글자 그대로 베꼈다(12-11 실측 #11, 그 전 #22·#23). 예시가 없는 만큼 최소 길이도 낮춘다
 NO_EXAMPLE, DESC_MIN_NO_EXAMPLE = {"doc_search_law"}, 150
 
@@ -1184,10 +1184,14 @@ def test_the_lookup_only_explains_pointing_words_not_the_question():
 def test_exceeded_words_mean_only_the_exceed_stage():
     """12-14 3회차: 'exceeding'·'기준 넘은'을 위험 이상(90%)으로 조회하고 22곳을 '초과 22곳'이라 했다."""
     from app import loop_tools
+    from app.tools.core import STAGE_TEXT
 
-    q = next(t["toolSpec"]["description"] for t in loop_tools.tool_specs() if t["toolSpec"]["name"] == "data_query")
-    assert "'지금 초과한·기준 넘은 곳'은 latest_ratio에 stage=초과만, 가까운 곳까지 물으면 stage=위험 이상" in q
-    assert "%" not in q.split("기준 넘은 곳")[1].split("위험 이상")[0]  # 도구 설명의 숫자는 답 검사가 '아는 사실'로 본다(no_lookup의 지어낸 '90%'가 통과했다)
+    spec = next(t["toolSpec"] for t in loop_tools.tool_specs() if t["toolSpec"]["name"] == "data_query")
+    q, stage = spec["description"], spec["inputSchema"]["json"]["properties"]["stage"]["description"]
+    # 12-14 11회차: 단계의 뜻이 고정 글 어디에도 없어 '초과'에 넓어 보이는 '위험 이상'을 골랐다. 정의는 문턱 상수에서 만든 한 글(STAGE_TEXT)
+    assert STAGE_TEXT in stage and "'초과·기준 넘은'은 초과(위험 이상이 아니다)" in stage and "위험 90% 이상 100% 미만(아직 기준을 넘지 않음)" in STAGE_TEXT
+    assert "'이번 주 초과한 곳'" in q and "stage=초과만" not in q
+    assert "%" not in q  # 도구 설명(칸 설명 말고)의 숫자는 답 검사가 '아는 사실'로 본다(no_lookup의 지어낸 '90%'가 통과했다)
     assert "'넘었거나 가까운 곳'은 stage=위험 이상" not in q
 
 

@@ -8,21 +8,13 @@
 
 from __future__ import annotations
 
-from app.tools.core import GRADES, LAG_NOTICE_HOURS, LATEST_LABEL
-
-
-def _grades() -> str:
-    """'주의 70~80%, 경고 80~90%, 위험 90~100%, 초과 100% 이상'(core.GRADES에서)."""
-    asc = sorted(GRADES, key=lambda g: g[1])
-    parts = [f"{name} {int(low)}~{int(asc[i + 1][1])}%" for i, (name, low) in enumerate(asc[:-1])]
-    return ", ".join([*parts, f"{asc[-1][0]} {int(asc[-1][1])}% 이상"])
-
+from app.tools.core import GRADES, LAG_NOTICE_HOURS, LATEST_LABEL, STAGE_TEXT
 
 BACKGROUND = f"""[이 서비스의 사실]
 - 자료: 한국환경공단 굴뚝 TMS 공개 자료(CleanSYS). 굴뚝마다 30분 평균 측정값. 측정 물질은 7종(NOx·SOx·TSP·HCl·CO·NH3·HF, 굴뚝마다 재는 것이 다르다), AI 예측은 NOx·SOx만. 공개 자료는 평소 약 70분 늦게 들어온다.
 - 허용기준은 굴뚝(시설)마다 다르다(ppm). 기준 대비 % = 측정값 ÷ 허용기준. 굴뚝끼리 비교는 %로 한다.
 - '지금' = {LATEST_LABEL}. 자료가 {LAG_NOTICE_HOURS}시간 넘게 늦으면 늦었다고 말한다.
-- 단계(측정값 기준): {_grades()}. 값 하나에 단계 하나. '주의 이상'은 {int(min(g[1] for g in GRADES))}% 이상 전부. 일상어 '위험한 곳'은 위험 이상(위험·초과).
+- {STAGE_TEXT} 값 하나에 단계 하나. '주의 이상'은 {int(min(g[1] for g in GRADES))}% 이상 전부. 일상어 '위험한 곳'은 위험 이상(위험·초과).
 - 값이 없는 칸(점검·교정·가동중지·미수신)은 0이 아니라 '값 없음'이다.
 - '초과'는 측정 사실이고 법적 위반 판정이 아니다.
 - AI 판정은 측정값과 별도다. 판정 시각까지의 측정만 보고 그 뒤 60분 안을 내다본 것이며, 판정 뒤에 들어온 실측은 들어 있지 않다. 60분보다 먼 앞날은 없다.

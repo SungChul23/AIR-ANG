@@ -20,6 +20,7 @@ from typing import Any
 from app import law_check
 from app.answer_check import measured_only, misplaced, says_any, uncited_law, unpair
 from app.loop_tools import ASKED, BadCall, covers, inner_calls, tool_specs
+from app.tools.core import STAGE_TEXT
 
 MAX_TURNS = 4  # 모델 호출
 MAX_TOOLS = 8  # 도구 실행
@@ -42,7 +43,7 @@ SYSTEM = (
 )
 
 # 결과와 함께 모델에게 주는 배경 사실(결과 종류마다 한 줄). 답 글이 아니라 결과를 읽는 법이다
-_MEASURE = ("기준 대비 %는 그 굴뚝의 허용기준에 댄 값이다(굴뚝마다 기준이 다르다). 단계: 70% 이상 주의, 80% 이상 경고, 90% 이상 위험, 100% 이상 초과. "
+_MEASURE = (f"기준 대비 %는 그 굴뚝의 허용기준에 댄 값이다(굴뚝마다 기준이 다르다). {STAGE_TEXT} "
             "정상이 아닌 상태의 칸은 판정에서 뺀다. 값이 없는 칸은 0이 아니라 없음이다. 측정값(ppm, mg/Sm³)은 농도이며 배출량이 아니다.")
 _AI = ("AI 예측은 NOx·SOx만, 판정 시각부터 60분 안에 기준의 90%(위험)에 들어설지만 본다. 주의·경고에 들어설지는 예측하지 않는다. 경고가 아니라 참고이며, 단계는 실측 규칙이 정한다.")
 BACKGROUND = {**dict.fromkeys(("now_status", "data", "surge", "period_report", "events", "missing", "stages"), _MEASURE),
@@ -54,7 +55,7 @@ BACKGROUND = {**dict.fromkeys(("now_status", "data", "surge", "period_report", "
 LEAD = {"forecast": "예측한 것: 60분 안에 기준의 90%(위험)에 들어설지. 주의·경고에 들어설지는 예측하지 않으므로 그런 곳이 있는지 없는지 알 수 없다. '판정 때 비율'은 실측이다.\n"}
 LEAD["decision_status"] = LEAD["forecast"]
 # 12-14 H043: 지금 값 한 칸을 보고 '오늘 한 칸만 들어왔다'고 지어냈다. 이 결과로 알 수 없는 것을 적어 둔다
-LEAD["now_status"] = "본 것: 굴뚝·물질마다 가장 최근 정상 값 한 칸. 기간 동안 들어온 양·빈 칸·끊긴 횟수는 이 결과로 알 수 없다. 그것을 물었으면 data_query metric=missing을 이어서 부른다.\n"
+LEAD["now_status"] = "본 것: 굴뚝·물질마다 가장 최근 정상 값 한 칸. 기간 동안 들어온 양·빈 칸·끊긴 횟수는 이 결과로 알 수 없다(data_query metric=missing으로 본다).\n"
 
 
 # 법령을 찾은 뒤 모델이 보는 글. 요약은 넘기지 않는다
