@@ -119,4 +119,5 @@ def test_card_route_answers_without_search_or_model(card, slot, subject, monkeyp
         body = TestClient(app).post("/agent/card", json={"plan": {"card": card, "args": {slot: subject}}}).json()
     finally:
         app.dependency_overrides.clear()
-    assert body["result"]["status"] == "ok" and body["result"]["rows"] and body["text"] in texts_of((card, subject))
+    assert body["result"]["status"] == "ok" and body["result"]["rows"] and any(body["text"].startswith(t) for t in texts_of((card, subject)))
+    assert "원문: [" in body["text"] and "](https://www.law.go.kr/" in body["text"]  # 근거 원문 링크(12-14)

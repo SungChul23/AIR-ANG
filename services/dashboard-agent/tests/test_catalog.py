@@ -166,6 +166,7 @@ def test_llm_tool_list_unchanged():
     # 2026-12-08 갱신: limit_status에 grade·or_above·at_least(지금 측정값 등급·초과 포함)를 모델 칸으로(낱말 보정 fixups를 지움).
     # 2026-12-08 갱신: trend 설명에 '사업장 하나면 굴뚝별'(튜토리얼 예시 '○○ 사업장 오늘 추세', C-1).
     # 2026-12-09 갱신: decision_status view에 history(지난 판정 흐름)·check(예측 대 그 뒤 실측)와 설명(판정 이력은 이제 있다).
+    # 2026-12-14 갱신: 카드 정리(준비 중·애매한 카드 삭제)로 request_form의 카드 전용 목록에서 month_card가 빠졌다.
     # 도구 선택 정확도는 생성 문항으로 다시 재지 않는다 — 운영 질의 기록(spec 323)의 반응 신호로 본다.
     now = json.loads(json.dumps(build_tools(), ensure_ascii=False, sort_keys=True))
     before = json.loads((FIX / "llm_tools_snapshot.json").read_text(encoding="utf-8"))
@@ -212,7 +213,7 @@ def test_server_rejects_what_the_screen_would():
         ({"card": "value", "args": {"scope": "stack_selected", "target": "S1:1", "measure": "last", "period": "h24"}}, "최신 값"),
         ({"card": "value", "args": {"scope": "stack_selected", "target": "S1:1", "measure": "max", "period": "latest"}}, "기간을 정해야"),
         ({"card": "attention", "args": {"scope": "stack_named", "name": "가나"}}, "'범위' 값이 올바르지 않습니다"),
-        ({"card": "attention", "args": {"pollutant": "dust"}}, "아직 볼 수 없습니다"),
+        ({"card": "forecast", "args": {"pollutant": "dust"}}, "'물질' 값이 올바르지 않습니다"),  # AI 예측 카드는 NOx·SOx만(12-14), 측정값 카드는 7종
         ({"card": "attention", "args": {"condition": "near", "threshold": 30}}, "50~100"),
         ({"card": "attention", "args": {"bogus": 1}}, "받지 않는 칸"),
         ({"card": "exceed", "args": {"show": "duration", "scope": "national"}}, "굴뚝 하나"),
@@ -264,7 +265,8 @@ def test_not_ready_list_comes_from_waiting_cards():
 
     rule11 = next(line for line in SYSTEM.splitlines() if line.startswith("11."))
     waiting = C.waiting_titles(CAT)
-    assert waiting and all(w in rule11 for w in waiting)
+    assert all(w in rule11 for w in waiting)  # 12-14 대기 카드를 모두 뺐다(비면 목록 괄호도 없다)
+    assert "()" not in rule11
     head = rule11.split("을 물으면")[0]  # 준비 중 목록 부분
     for ready in ("비교", "성적표", "리포트", "초과 횟수"):
         assert ready not in head, ready
@@ -277,5 +279,27 @@ def test_request_form_can_open_every_card_only_feature():
     spec = next(t["toolSpec"] for t in build_tools() if t["toolSpec"]["name"] == "request_form")
     enum = set(spec["inputSchema"]["json"]["properties"]["card"]["enum"])
     only = {c["id"] for c in C.form_only_cards(CAT, set(HANDLERS))}
-    assert {"compare", "overnight", "exceed", "month_card", "report", "complaint", "signal"} <= only <= enum
+    assert {"compare", "overnight", "exceed", "report", "complaint", "signal"} <= only <= enum
     assert all(i in spec["description"] for i in only)  # 모델이 어떤 기능인지 알 수 있게 설명에 id·제목이 있다
+
+
+def test_prediction_cards_take_nox_sox_and_lookup_cards_take_all_seven():
+    """12-14: AI 예측(forecast·decision·alert_cause)은 NOx·SOx만, 측정값 조회 카드는 관측 DB의 7종을 모두 고른다."""
+    every = [c["id"] for c in CAT.slots["pollutant"]["choices"]]
+    assert len(every) == 7 and all(c.get("ready", True) for c in CAT.slots["pollutant"]["choices"])
+    for card in CAT.cards.values():
+        for s in card["slots"]:
+            if s["slot"] == "pollutant":
+                want = ["nox", "sox"] if card["id"] in ("forecast", "decision", "alert_cause") else every
+                assert [c["id"] for c in C.choices_of(CAT, s)] == want, card["id"]
+
+
+def test_region_and_counts_are_picked_not_typed():
+    """12-14: 지역은 시도 17개 중 고르고(줄인 이름은 전체 이름으로 맞춘다), 몇 곳·몇 %는 정해 둔 값만 받는다."""
+    ok = C.prepare({"card": "attention", "args": {"scope": "region", "region": "울산", "condition": "near", "threshold": 80, "period": "latest"}})
+    assert ok.status == "ok" and ok.card_args["region"] == "울산광역시"
+    assert C.prepare({"card": "attention", "args": {"scope": "region", "region": "화성시"}}).status == "error"
+    bad = C.prepare({"card": "attention", "args": {"condition": "near", "threshold": 75}})
+    assert bad.status == "error" and any("올바르지 않습니다" in n for n in bad.notices)
+    assert C.prepare({"card": "rank", "args": {"top_n": 20}}).status == "ok"
+    assert C.prepare({"card": "rank", "args": {"top_n": 7}}).status == "error"

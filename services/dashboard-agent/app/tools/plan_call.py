@@ -803,7 +803,7 @@ CARD_ONLY: dict[str, Handler] = {
 }
 
 TOOLS: dict[str, Handler] = {**HANDLERS, **CARD_ONLY}
-AGENT_ONLY = frozenset({"hour_pattern", "empty_cells", "limit_status", "surge", "why_now", "screen", "compose", "now_status", "place_counts", "events", "missing", "stages", "needs_check", "place_list"})  # 카드가 아직 없는 도구(자유 입력으로만, 2026-12-05·06). 카드를 만들면 여기서 뺀다
+AGENT_ONLY = frozenset({"hour_pattern", "empty_cells", "limit_status", "surge", "why_now", "screen", "compose", "now_status", "place_counts", "events", "missing", "stages", "needs_check", "place_list", "month_card", "find"})  # 카드가 아직 없는 도구(자유 입력으로만, 2026-12-05·06). 카드를 만들면 여기서 뺀다. month_card는 12-14에 카드를 뺐다(비교할 지난달 자료가 없어 답이 애매함), find는 카드 이름 칸이 목록 고르기가 되어 뺐다(12-14). 도구는 남긴다
 
 
 FILTERABLE = frozenset({"attention", "rank", "reception", "site_view", "signal", "exceed_history"})

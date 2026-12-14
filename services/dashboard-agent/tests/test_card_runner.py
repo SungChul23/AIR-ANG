@@ -35,13 +35,11 @@ def test_fixed_law_card_needs_no_db_no_guardrail(monkeypatch):
 def test_search_law_card_gets_guardrail(monkeypatch):
     calls = []
     _stub_chat(monkeypatch, calls)
-    res, p = card_runner.run_card({"card": "term", "args": {"query": "표준산소농도"}}, ctx=lambda: None, guardrail=lambda: "G")
+    res, p = card_runner.run_card({"card": "limits", "args": {"pollutant": "nox"}}, ctx=lambda: None, guardrail=lambda: "G")  # 요약 모델을 쓰는 법령 카드
     assert p.engine == "law_search" and calls[0][3] == "G"
 
 
 def test_problems_never_reach_tools(monkeypatch):
     monkeypatch.setattr(card_runner, "run_tool", lambda *a: (_ for _ in ()).throw(AssertionError("불리면 안 된다")))
-    res, _ = card_runner.run_card({"card": "attention", "args": {"pollutant": "co"}}, ctx=lambda: None)
-    assert res.status == "error" and "아직 볼 수 없습니다(자료 준비 중)" in res.notices[0]
-    res, _ = card_runner.run_card({"card": "collection", "args": {}}, ctx=lambda: None)  # 기다리는 카드(forecast는 spec 324에서 연결)
-    assert res.status == "unsupported"
+    res, _ = card_runner.run_card({"card": "forecast", "args": {"pollutant": "co"}}, ctx=lambda: None)  # AI 예측 카드는 NOx·SOx만(12-14)
+    assert res.status == "error" and "'물질' 값이 올바르지 않습니다." in res.notices[0]

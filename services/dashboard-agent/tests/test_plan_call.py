@@ -173,9 +173,11 @@ class TestPlanChecks:
         def no_db():
             raise AssertionError("기다리는 카드가 DB를 열었습니다")
 
-        for card, wait in (("collection", "B 수집 실행 기록"), ("trust", "C 상태·정정 이력 계약")):  # forecast·alert_cause는 spec 324에서 연결
-            r, prep = run_card({"card": card, "args": {}}, ctx=no_db)
-            assert r.status == prep.status == "unsupported" and wait in r.notices[0], (card, r.notices)
+        from app.tools.catalog import load
+
+        for card in (c for c in load().cards.values() if c["readiness"] == "waiting"):  # 12-14 대기 카드를 모두 뺐다(다시 생기면 확인)
+            r, prep = run_card({"card": card["id"], "args": {}}, ctx=no_db)
+            assert r.status == prep.status == "unsupported" and card["waitFor"] in r.notices[0], (card["id"], r.notices)
         r, _ = run_card({"card": "no_such_card", "args": {}}, ctx=no_db)
         assert r.status == "error"
 

@@ -33,6 +33,24 @@ def catalog_text() -> str:
     return "\n".join(f"{d['doc_id']}: {d['law_name']} {d['title_ko']}{NOTES.get(d['doc_id'], '')}" + ("" if d["effective_status"] == "현행" else " (구판)") for d in docs())
 
 
+# 근거 이름 → 문서(카드의 정리해 둔 답·원문 조각은 출처를 글로만 적는다). 더 구체적인 이름을 먼저 본다
+_SOURCE_DOC = (("관제센터", "tms-center"), ("형식승인", "type-approval-notice"), ("정도검사", "type-approval-notice"),
+               ("시행규칙", "air-rule"), ("시행령", "air-decree"), ("대기환경보전법", "air-act"), ("법 제", "air-act"))
+
+
+def source_links(sources: list[str]) -> str:
+    """근거 이름들 → '원문: [대기환경보전법 시행규칙](주소) · …' 한 줄(같은 법령은 한 번). 링크가 없으면 빈 글.
+    카드 답에도 원문 링크를 단다(12-14: 문서로 가는 카드에 링크가 없었다)."""
+    seen: dict[str, str] = {}
+    for src in sources:
+        doc = next((d for key, d in _SOURCE_DOC if key in str(src)), None)
+        url = link(doc)
+        name = next((d["law_name"] for d in docs() if d["doc_id"] == doc), "")
+        if url and name and name not in seen:
+            seen[name] = url
+    return "원문: " + " · ".join(f"[{n}]({u})" for n, u in seen.items()) if seen else ""
+
+
 def link(doc_id: str | None) -> str:
     """국가법령정보센터 원문(법령 단위). 법률·시행령·시행규칙은 '법령', 고시·규정은 '행정규칙'. 모르면 빈 글."""
     d = next((x for x in docs() if x["doc_id"] == doc_id), None)

@@ -63,17 +63,21 @@ def client(monkeypatch):
     app.dependency_overrides.clear()
 
 
-def test_the_card_route_answers_a_law_card_from_the_document_search(client):
+def test_picked_law_cards_answer_from_the_original_text_with_a_link_and_no_search(client):
+    """12-14: 용어·조문·위반은 목록에서 고르고, 정리해 둔 원문으로 답한다(검색·모델 없음). 답 끝에 원문 링크."""
     c, docs = client
-    body = c.post("/agent/card", json={"plan": {"card": "term", "args": {"query": "정도검사"}}}).json()
-    assert body["result"]["status"] == "ok" and "정도검사" in body["text"]
-    assert docs.calls and "정도검사" in docs.calls[0][0]
+    for plan, want in [({"card": "term", "args": {"word": "정도확인시험"}}, "정도확인시험"),
+                       ({"card": "law_text", "args": {"law_ref": "rule:별표36", "view": "text"}}, "행정처분기준"),
+                       ({"card": "penalty", "args": {"violation": "not_sent"}}, "200만원")]:
+        body = c.post("/agent/card", json={"plan": plan}).json()
+        assert body["result"]["status"] == "ok" and want in body["text"] and "](https://www.law.go.kr/" in body["text"], plan
+    assert docs.calls == []
 
 
 def test_a_law_card_with_a_bad_form_value_does_not_search(client):
     c, docs = client
-    body = c.post("/agent/card", json={"plan": {"card": "penalty", "args": {}}}).json()
-    assert body["result"]["status"] == "error" and "어떤 위반" in body["text"]
+    body = c.post("/agent/card", json={"plan": {"card": "penalty", "args": {"violation": "zzz"}}}).json()
+    assert body["result"]["status"] == "error" and "올바르지 않습니다" in body["text"]
     assert docs.calls == []
 
 
@@ -82,10 +86,10 @@ def test_a_law_card_without_a_connected_search_says_so(monkeypatch):
     app.dependency_overrides[get_conn] = lambda: None
     app.dependency_overrides[get_docs] = lambda: None
     try:
-        body = TestClient(app).post("/agent/card", json={"plan": {"card": "term", "args": {"query": "표준산소농도"}}}).json()
+        body = TestClient(app).post("/agent/card", json={"plan": {"card": "limits", "args": {"pollutant": "nox"}}}).json()
     finally:
         app.dependency_overrides.clear()
-    assert body["result"]["status"] == "unsupported" and "연결되지" in body["text"]
+    assert body["result"]["status"] == "ok" and "원문만" in " ".join(body["result"]["notices"] + [body["text"]])  # 요약 모델 없이 원문 조각만
 
 
 # ── 카드 이름 계약: 카탈로그(app/catalog/cards.json, 화면은 그 복사본)의 법령 카드가 서버 법령 도구와 맞는다 ───────────

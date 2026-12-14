@@ -97,13 +97,6 @@
     }
   },
   {
-    "card": "find",
-    "readiness": "ready",
-    "args": {
-      "query": "가나"
-    }
-  },
-  {
     "card": "trend",
     "readiness": "ready",
     "args": {
@@ -154,15 +147,6 @@
       "scope": "favorites",
       "pollutant": "nox",
       "since": "evening"
-    }
-  },
-  {
-    "card": "month_card",
-    "readiness": "ready",
-    "args": {
-      "scope": "favorites",
-      "pollutant": "nox",
-      "period": "month"
     }
   },
   {
@@ -274,14 +258,6 @@
     }
   },
   {
-    "card": "penalty",
-    "readiness": "ready",
-    "args": {
-      "query": "가나",
-      "times": "any"
-    }
-  },
-  {
     "card": "devices",
     "readiness": "ready",
     "args": {
@@ -293,22 +269,6 @@
     "readiness": "ready",
     "args": {
       "subject": "exceed_time"
-    }
-  },
-  {
-    "card": "law_text",
-    "readiness": "ready",
-    "args": {
-      "law": "rule",
-      "ref": "별표 8",
-      "view": "text"
-    }
-  },
-  {
-    "card": "term",
-    "readiness": "ready",
-    "args": {
-      "query": "가나"
     }
   },
   {

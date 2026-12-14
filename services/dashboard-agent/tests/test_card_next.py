@@ -110,7 +110,7 @@ def test_zero_exceed_offers_the_near_view_of_the_same_range():
     prep = C.prepare({"card": "attention", "args": {"scope": "region", "region": "경기", "condition": "exceed", "period": "latest"}})
     nxt = C.pick_next(prep, [], {})
     assert nxt and nxt["plan"]["card"] == "attention"
-    assert {"scope": "region", "region": "경기", "condition": "near", "threshold": 90, "period": "latest"}.items() <= nxt["plan"]["args"].items()
+    assert {"scope": "region", "region": "경기도", "condition": "near", "threshold": 90, "period": "latest"}.items() <= nxt["plan"]["args"].items()  # 지역은 시도 전체 이름으로 맞춘다(12-14)
     assert nxt["reason"].startswith("넘은 곳은 없습니다")
 
 

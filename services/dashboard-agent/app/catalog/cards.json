@@ -1,6 +1,6 @@
 {
   "$comment": "카드 카탈로그(유일한 원본). 화면(web-v2 agent/cards/cards.json은 이 파일의 복사본)·서버 검증(app/tools/catalog.py)·문서(scripts/gen_card_doc.py)가 모두 이 파일만 읽는다. 고친 뒤에는 version을 올리고 scripts/sync_catalog.sh로 화면에 복사한다.",
-  "version": "2026-12-04.3",
+  "version": "2026-12-14.3",
 
   "slots": {
     "scope": {
@@ -15,19 +15,19 @@
         { "id": "national", "label": "전국" }
       ]
     },
-    "name": { "type": "text", "label": "이름", "placeholder": "예: S-OIL 온산공장 59번 굴뚝" },
-    "name_b": { "type": "text", "label": "비교할 굴뚝", "placeholder": "예: 대왕페이퍼 1번 굴뚝" },
-    "region": { "type": "text", "label": "지역", "placeholder": "예: 경기, 화성, 충북" },
+    "name": { "type": "text", "label": "이름", "placeholder": "이름 일부를 적고 목록에서 고르십시오(예: 온산 59)" },
+    "name_b": { "type": "text", "label": "비교할 굴뚝", "placeholder": "이름 일부를 적고 목록에서 고르십시오(예: 대왕페이퍼 1)" },
+    "region": { "type": "enum", "label": "지역", "choices": [{ "id": "서울특별시", "label": "서울특별시" }, { "id": "부산광역시", "label": "부산광역시" }, { "id": "대구광역시", "label": "대구광역시" }, { "id": "인천광역시", "label": "인천광역시" }, { "id": "광주광역시", "label": "광주광역시" }, { "id": "대전광역시", "label": "대전광역시" }, { "id": "울산광역시", "label": "울산광역시" }, { "id": "세종특별자치시", "label": "세종특별자치시" }, { "id": "경기도", "label": "경기도" }, { "id": "강원도", "label": "강원도" }, { "id": "충청북도", "label": "충청북도" }, { "id": "충청남도", "label": "충청남도" }, { "id": "전라북도", "label": "전라북도" }, { "id": "전라남도", "label": "전라남도" }, { "id": "경상북도", "label": "경상북도" }, { "id": "경상남도", "label": "경상남도" }, { "id": "제주특별자치도", "label": "제주특별자치도" }] },
     "pollutant": {
       "type": "enum", "label": "물질",
       "choices": [
         { "id": "nox", "label": "질소산화물(NOx)", "unit": "ppm" },
         { "id": "sox", "label": "황산화물(SOx)", "unit": "ppm" },
-        { "id": "dust", "label": "먼지(TSP)", "unit": "mg/Sm³", "ready": false, "whyNot": "자료 준비 중" },
-        { "id": "hcl", "label": "염화수소(HCl)", "unit": "ppm", "ready": false, "whyNot": "자료 준비 중" },
-        { "id": "hf", "label": "불화수소(HF)", "unit": "ppm", "ready": false, "whyNot": "자료 준비 중" },
-        { "id": "nh3", "label": "암모니아(NH₃)", "unit": "ppm", "ready": false, "whyNot": "자료 준비 중" },
-        { "id": "co", "label": "일산화탄소(CO)", "unit": "ppm", "ready": false, "whyNot": "자료 준비 중" }
+        { "id": "dust", "label": "먼지(TSP)", "unit": "mg/Sm³" },
+        { "id": "hcl", "label": "염화수소(HCl)", "unit": "ppm" },
+        { "id": "hf", "label": "불화수소(HF)", "unit": "ppm" },
+        { "id": "nh3", "label": "암모니아(NH₃)", "unit": "ppm" },
+        { "id": "co", "label": "일산화탄소(CO)", "unit": "ppm" }
       ]
     },
     "period": {
@@ -78,7 +78,7 @@
       ]
     },
     "direction": { "type": "enum", "label": "순서", "choices": [{ "id": "high", "label": "높은 순" }, { "id": "low", "label": "낮은 순" }] },
-    "top_n": { "type": "number", "label": "몇 곳", "min": 1, "max": 40, "hint": "1~40" },
+    "top_n": { "type": "number", "label": "몇 곳", "min": 1, "max": 40, "choices": [{ "id": "5", "label": "5곳" }, { "id": "10", "label": "10곳" }, { "id": "20", "label": "20곳" }, { "id": "40", "label": "40곳" }] },
     "condition": {
       "type": "enum", "label": "조건",
       "choices": [
@@ -86,11 +86,14 @@
         { "id": "near", "label": "기준에 가까움" }
       ]
     },
-    "threshold": { "type": "number", "label": "기준 대비 몇 % 이상", "min": 50, "max": 100, "hint": "50~100" },
+    "threshold": { "type": "number", "label": "기준 대비 몇 % 이상", "min": 50, "max": 100, "choices": [{ "id": "70", "label": "70% 이상" }, { "id": "80", "label": "80% 이상" }, { "id": "90", "label": "90% 이상" }] },
     "hours": { "type": "number", "label": "몇 시간 안에", "min": 1, "max": 6, "hint": "1~6" },
     "grain": { "type": "enum", "label": "단위", "choices": [{ "id": "slot", "label": "30분" }, { "id": "hour", "label": "1시간" }, { "id": "day", "label": "하루" }] },
     "topic": { "type": "text", "label": "주제", "placeholder": "예: 소각시설" },
     "query": { "type": "text", "label": "찾을 말", "placeholder": "예: 측정기기 고장 방치" },
+    "violation": { "type": "enum", "label": "어떤 위반인가", "choices": [{ "id": "device_off", "label": "측정기기를 고의로 작동하지 않게 하거나 정상 측정을 방해", "group": "측정기기" }, { "id": "device_fault", "label": "고장·훼손된 측정기기를 7일 이상 방치", "group": "측정기기" }, { "id": "device_damage", "label": "측정기기를 고의로 훼손", "group": "측정기기" }, { "id": "data_forge", "label": "측정기기를 조작해 결과를 빠뜨리거나 거짓으로 작성", "group": "측정기기" }, { "id": "not_sent", "label": "운영·관리기준 위반(관제센터에 자료 미전송 등)", "group": "측정기기" }, { "id": "not_attached", "label": "굴뚝 자동측정기기 미부착", "group": "측정기기" }, { "id": "exceed", "label": "배출허용기준 초과(시설 결함·고장·운전 미숙)", "group": "배출·운영" }, { "id": "no_prevent", "label": "방지시설 미가동·공기를 섞어 배출 등", "group": "배출·운영" }, { "id": "order", "label": "개선명령 미이행·조업정지 중 조업", "group": "배출·운영" }, { "id": "record", "label": "운영 기록 미작성·거짓 기록", "group": "배출·운영" }, { "id": "self_measure", "label": "자가측정 위반", "group": "배출·운영" }, { "id": "agency", "label": "측정기기 관리대행업자의 관리기준 위반", "group": "측정기기" }] },
+    "word": { "type": "enum", "label": "용어", "choices": [{ "id": "자동측정시스템", "label": "자동측정시스템", "group": "관제센터 규정·고시" }, { "id": "자동측정자료", "label": "자동측정자료", "group": "관제센터 규정·고시" }, { "id": "관제센터", "label": "관제센터", "group": "관제센터 규정·고시" }, { "id": "30분 평균치", "label": "30분 평균치", "group": "관제센터 규정·고시" }, { "id": "유효자료", "label": "유효자료", "group": "관제센터 규정·고시" }, { "id": "비정상자료", "label": "비정상자료", "group": "관제센터 규정·고시" }, { "id": "정상 마감", "label": "정상 마감", "group": "관제센터 규정·고시" }, { "id": "원격검색", "label": "원격검색", "group": "관제센터 규정·고시" }, { "id": "통합시험", "label": "통합시험", "group": "관제센터 규정·고시" }, { "id": "정도확인시험", "label": "정도확인시험", "group": "관제센터 규정·고시" }, { "id": "확인검사", "label": "확인검사", "group": "관제센터 규정·고시" }, { "id": "상대정확도시험", "label": "상대정확도시험", "group": "관제센터 규정·고시" }, { "id": "총량관리사업장", "label": "총량관리사업장", "group": "관제센터 규정·고시" }, { "id": "환경측정기기 검사기관", "label": "환경측정기기 검사기관", "group": "관제센터 규정·고시" }, { "id": "대기오염물질", "label": "대기오염물질", "group": "대기환경보전법" }, { "id": "가스", "label": "가스", "group": "대기환경보전법" }, { "id": "입자상물질", "label": "입자상물질", "group": "대기환경보전법" }, { "id": "먼지", "label": "먼지", "group": "대기환경보전법" }, { "id": "매연", "label": "매연", "group": "대기환경보전법" }, { "id": "검댕", "label": "검댕", "group": "대기환경보전법" }, { "id": "특정대기유해물질", "label": "특정대기유해물질", "group": "대기환경보전법" }, { "id": "휘발성유기화합물", "label": "휘발성유기화합물", "group": "대기환경보전법" }, { "id": "대기오염물질배출시설", "label": "대기오염물질배출시설", "group": "대기환경보전법" }, { "id": "대기오염방지시설", "label": "대기오염방지시설", "group": "대기환경보전법" }] },
+    "law_ref": { "type": "enum", "label": "조문", "choices": [{ "id": "act:제2조", "label": "제2조 정의", "group": "대기환경보전법" }, { "id": "act:제16조", "label": "제16조 배출허용기준", "group": "대기환경보전법" }, { "id": "act:제31조", "label": "제31조 배출시설과 방지시설의 운영", "group": "대기환경보전법" }, { "id": "act:제32조", "label": "제32조 측정기기의 부착 등", "group": "대기환경보전법" }, { "id": "act:제33조", "label": "제33조 개선명령", "group": "대기환경보전법" }, { "id": "act:제34조", "label": "제34조 조업정지명령 등", "group": "대기환경보전법" }, { "id": "act:제35조", "label": "제35조 배출부과금의 부과·징수", "group": "대기환경보전법" }, { "id": "act:제39조", "label": "제39조 자가측정", "group": "대기환경보전법" }, { "id": "act:제84조", "label": "제84조 행정처분의 기준", "group": "대기환경보전법" }, { "id": "act:제94조", "label": "제94조 과태료", "group": "대기환경보전법" }, { "id": "decree:제17조", "label": "제17조 측정기기의 부착대상 사업장 및 종류", "group": "시행령" }, { "id": "decree:제18조", "label": "제18조 측정기기의 개선기간", "group": "시행령" }, { "id": "decree:제19조", "label": "제19조 관제센터의 설치·운영", "group": "시행령" }, { "id": "decree:제21조", "label": "제21조 개선계획서의 제출", "group": "시행령" }, { "id": "decree:제22조", "label": "제22조 개선명령 등의 이행 보고 및 확인", "group": "시행령" }, { "id": "decree:제67조", "label": "제67조 과태료", "group": "시행령" }, { "id": "decree:별표3", "label": "별표 3 굴뚝 자동측정기기 부착대상", "group": "시행령" }, { "id": "decree:별표15", "label": "별표 15 과태료의 부과기준", "group": "시행령" }, { "id": "rule:제15조", "label": "제15조 배출허용기준", "group": "시행규칙" }, { "id": "rule:제37조", "label": "제37조 측정기기의 운영·관리기준", "group": "시행규칙" }, { "id": "rule:제38조", "label": "제38조 개선계획서", "group": "시행규칙" }, { "id": "rule:제40조", "label": "제40조 개선명령의 이행 보고 등", "group": "시행규칙" }, { "id": "rule:제134조", "label": "제134조 행정처분기준", "group": "시행규칙" }, { "id": "rule:별표8", "label": "별표 8 배출허용기준", "group": "시행규칙" }, { "id": "rule:별표9", "label": "별표 9 측정기기 운영·관리기준", "group": "시행규칙" }, { "id": "rule:별표36", "label": "별표 36 행정처분기준", "group": "시행규칙" }, { "id": "center:제2조", "label": "제2조 정의", "group": "관제센터 규정" }, { "id": "center:제5조", "label": "제5조 관제센터의 기능", "group": "관제센터 규정" }, { "id": "center:제7조", "label": "제7조 대체자료의 생성", "group": "관제센터 규정" }, { "id": "center:제9조", "label": "제9조 측정결과의 실시간 공개", "group": "관제센터 규정" }, { "id": "center:별표1", "label": "별표 1 무효자료 선별기준", "group": "관제센터 규정" }, { "id": "center:별표2", "label": "별표 2 실시간 공개자료 처리요령", "group": "관제센터 규정" }, { "id": "notice:제6조", "label": "제6조 정도검사 신청", "group": "형식승인·정도검사 고시" }, { "id": "notice:제7조", "label": "제7조 정도검사의 기준·방법·주기", "group": "형식승인·정도검사 고시" }] },
     "show": { "type": "enum", "label": "보기" },
     "view": { "type": "enum", "label": "보기" },
     "since": { "type": "enum", "label": "기준 시점" },
@@ -191,11 +194,6 @@
         { "slot": "top_n", "required": true, "default": 10 }
       ]
     },
-    {
-      "id": "collection", "category": "check", "title": "수집 상태", "job": "수집이 제때 돌았는지(지연·실패)",
-      "output": "verdict", "readiness": "waiting", "waitFor": "B 수집 실행 기록", "engine": "db", "tool": null,
-      "slots": [{ "slot": "period", "required": true, "only": ["latest", "today", "h24"], "default": "today" }]
-    },
 
     {
       "id": "stack_summary", "category": "stack", "title": "굴뚝 한 장 요약", "job": "지금 값·기준 대비·오늘 최고·어제 평균·자료 상태",
@@ -281,11 +279,6 @@
       ]
     },
     {
-      "id": "find", "category": "stack", "title": "찾기", "job": "이름·지역으로 사업장과 굴뚝 찾기",
-      "output": "table", "readiness": "ready", "engine": "db", "tool": "find",
-      "slots": [{ "slot": "query", "required": true, "label": "이름 또는 지역", "placeholder": "예: 온산, 현대석회" }]
-    },
-    {
       "id": "decision", "category": "stack", "title": "AI 판정 상태", "job": "지금 AI 판정 단계·판정 이유·60분 안 진입 확률(spec 324)",
       "note": "단계는 규칙 파일이 정하고, 진입 확률은 모델 추정(참고)입니다.",
       "output": "table", "readiness": "ready", "engine": "db", "tool": "decision_status",
@@ -351,19 +344,6 @@
         { "slot": "pollutant", "required": true, "default": "nox" }
       ]
     },
-    {
-      "id": "trust", "category": "data", "title": "이 값을 믿어도 되나", "job": "0이 진짜 0인가, 정정된 값인가, 튀는 값인가",
-      "output": "verdict", "readiness": "waiting", "waitFor": "C 상태·정정 이력 계약", "engine": "db", "tool": null,
-      "slots": [
-        { "slot": "scope", "required": true, "only": ["stack_selected", "stack_named"], "default": "stack_selected" },
-        { "slot": "name", "required": true, "visibleWhen": { "scope": ["stack_named"] } },
-        { "slot": "pollutant", "required": true, "default": "nox" },
-        { "slot": "moment", "required": true },
-        { "slot": "view", "required": true, "default": "zero", "label": "알고 싶은 것", "choices": [
-          { "id": "zero", "label": "0인지 자료 없음인지" }, { "id": "fixed", "label": "정정된 값인지·원본" }, { "id": "spike", "label": "튀는 값인지" }
-        ] }
-      ]
-    },
 
     {
       "id": "report", "category": "record", "title": "운영 요약 보고", "job": "일일·주간·월간 운영 요약(표·CSV·PDF)",
@@ -373,7 +353,7 @@
         { "slot": "kind", "required": true, "default": "daily", "choices": [
           { "id": "daily", "label": "일일 요약(어제)" }, { "id": "today", "label": "오늘 현재까지(진행 중)" }, { "id": "weekly", "label": "주간 정리(지난 7일)" },
           { "id": "monthly", "label": "월간 정리(이번 달)" }, { "id": "last_month", "label": "지난달 정리" }, { "id": "date", "label": "특정 날짜" },
-          { "id": "range", "label": "기간 지정" }, { "id": "handover", "label": "인수인계 정리", "ready": false, "whyNot": "아직 준비 중입니다" }
+          { "id": "range", "label": "기간 지정" }
         ] },
         { "slot": "scope", "required": true, "only": ["national", "favorites", "region", "site_selected", "site_named", "stack_selected", "stack_named"], "default": "national" },
         { "slot": "name", "required": true, "visibleWhen": { "scope": ["stack_named", "site_named"] } },
@@ -400,16 +380,6 @@
       "rules": [
         { "if": { "show": ["duration"] }, "require": { "scope": ["stack_selected", "stack_named"] }, "message": "지속 시간은 굴뚝 하나를 정해야 합니다." },
         { "if": { "show": ["duration"] }, "require": { "period": ["yesterday", "today", "h72", "month"] }, "message": "지속 시간은 어제·오늘·최근 3일·이번 달만 볼 수 있습니다." }
-      ]
-    },
-    {
-      "id": "month_card", "category": "record", "title": "월 성적표", "job": "초과 횟수·최고값·수신률, 지난달과 비교",
-      "output": "table", "readiness": "ready", "engine": "db", "tool": "month_card",
-      "slots": [
-        { "slot": "scope", "required": true, "only": ["favorites", "national", "site_selected", "site_named", "stack_selected", "stack_named"], "default": "favorites" },
-        { "slot": "name", "required": true, "visibleWhen": { "scope": ["stack_named", "site_named"] } },
-        { "slot": "pollutant", "required": true, "default": "nox" },
-        { "slot": "period", "required": true, "only": ["month", "last_month"], "default": "month" }
       ]
     },
     {
@@ -456,62 +426,34 @@
       ]
     },
     {
-      "id": "limits", "category": "rules", "title": "배출허용기준", "job": "이 물질·시설의 기준과 표준산소농도",
+      "id": "limits", "category": "rules", "title": "배출허용기준", "job": "이 물질의 시설별 기준과 표준산소농도",
       "output": "doc", "readiness": "ready", "engine": "law_search", "tool": "limits",
       "slots": [
-        { "slot": "pollutant", "required": true, "default": "nox", "allowNotReady": true },
-        { "slot": "topic", "label": "시설 유형(선택)" }
+        { "slot": "pollutant", "required": true, "default": "nox", "allowNotReady": true }
       ]
     },
     {
-      "id": "penalty", "category": "rules", "title": "위반·처분", "job": "이런 위반이면 어떤 처분·과태료인가",
-      "output": "doc", "readiness": "ready", "engine": "law_search", "tool": "penalty",
-      "slots": [
-        { "slot": "query", "required": true, "label": "어떤 위반인가" },
-        { "slot": "times", "default": "any", "label": "몇 번째 위반(선택)", "choices": [
-          { "id": "any", "label": "구분 없음" }, { "id": "1", "label": "1차" }, { "id": "2", "label": "2차" }, { "id": "3", "label": "3차 이상" }
-        ] }
-      ]
+      "id": "penalty", "category": "rules", "title": "위반·처분", "job": "이런 위반이면 어떤 처분·과태료인가(별표 36·15 원문)",
+      "output": "doc", "readiness": "ready", "engine": "law_fixed", "tool": "penalty",
+      "slots": [{ "slot": "violation", "required": true, "default": "device_fault" }]
     },
     {
-      "id": "law_text", "category": "rules", "title": "조문·원문", "job": "별표·조 원문, 시행일·개정",
-      "output": "doc", "readiness": "ready", "engine": "law_search", "tool": "law_text",
+      "id": "law_text", "category": "rules", "title": "조문·원문", "job": "자주 보는 조·별표 원문, 시행일·개정",
+      "output": "doc", "readiness": "ready", "engine": "law_fixed", "tool": "law_text",
       "slots": [
-        { "slot": "law", "required": true, "default": "rule", "choices": [
-          { "id": "act", "label": "대기환경보전법" }, { "id": "decree", "label": "시행령" }, { "id": "rule", "label": "시행규칙" },
-          { "id": "center", "label": "관제센터 규정" }, { "id": "notice", "label": "형식승인·정도검사 고시" }, { "id": "fee", "label": "부과금 산정지수 고시" }
-        ] },
-        { "slot": "ref", "required": true },
+        { "slot": "law_ref", "required": true, "default": "act:제32조" },
         { "slot": "view", "required": true, "default": "text", "choices": [{ "id": "text", "label": "원문" }, { "id": "effective", "label": "시행일·개정" }] }
       ]
     },
     {
-      "id": "term", "category": "rules", "title": "용어·단위", "job": "표준산소농도·ppm·mg/Sm³ 같은 말의 뜻",
-      "output": "doc", "readiness": "ready", "engine": "law_search", "tool": "term",
-      "slots": [{ "slot": "query", "required": true, "label": "용어", "placeholder": "예: 표준산소농도" }]
+      "id": "term", "category": "rules", "title": "용어", "job": "법령 정의 조항에 적힌 용어의 뜻(원문)",
+      "output": "doc", "readiness": "ready", "engine": "law_fixed", "tool": "term",
+      "slots": [{ "slot": "word", "required": true, "default": "30분 평균치" }]
     },
     {
       "id": "status_help", "category": "rules", "title": "상태 코드 뜻", "job": "점검·교정·동작불량·미수신 같은 상태 코드의 뜻",
       "output": "doc", "readiness": "ready", "engine": "db", "tool": "status_help",
       "slots": []
-    },
-    {
-      "id": "report_deadline", "category": "rules", "title": "보고 기한", "job": "발생 시각 기준 의무 보고 기한",
-      "output": "doc", "readiness": "waiting", "waitFor": "승인된 보고 절차 문서", "engine": "law_fixed", "tool": null,
-      "slots": [
-        { "slot": "situation", "required": true, "default": "exceed", "choices": [{ "id": "exceed", "label": "초과가 발생했다" }, { "id": "device", "label": "측정기기에 이상이 있다" }] },
-        { "slot": "moment", "required": true, "label": "발생 시각" }
-      ]
-    },
-    {
-      "id": "procedure", "category": "rules", "title": "대응·보고 절차", "job": "먼저 확인할 것, 보고 순서·기한",
-      "output": "doc", "readiness": "waiting", "waitFor": "승인된 절차 문서", "engine": "law_fixed", "tool": null,
-      "slots": [
-        { "slot": "situation", "required": true, "default": "exceed", "choices": [
-          { "id": "exceed", "label": "초과가 발생했다" }, { "id": "device", "label": "측정기기에 이상이 있다" },
-          { "id": "missing", "label": "자료가 들어오지 않는다" }, { "id": "report", "label": "정기 보고를 해야 한다" }
-        ] }
-      ]
     }
   ],
 
@@ -543,9 +485,10 @@
   },
 
   "drawer": {
-    "$comment": "상세 서랍의 카드 1장(카드노출_추천방향 3장): 고른 굴뚝의 상태별. normal은 없음. 서랍 카드는 채팅 첫 화면 후보에서 뺀다.",
+    "$comment": "상세 서랍의 카드 1장(카드노출_추천방향 3장): 고른 굴뚝의 상태별. normal은 추이 카드(2026-12-08 A: 굴뚝을 바꿔도 카드 자리가 늘 있게). pollutant는 화면이 그 굴뚝에서 기준 대비가 높은 물질로 바꾼다. 서랍 카드는 채팅 첫 화면 후보에서 뺀다.",
     "high": { "id": "d_trend", "title": "언제부터 올랐나", "hint": "최근 24시간 추이", "card": "trend", "args": { "scope": "stack_selected", "pollutant": "nox", "period": "h24", "grain": "hour" } },
-    "missing": { "id": "d_last_ok", "title": "언제부터 끊겼나", "hint": "마지막 정상 수신", "card": "last_ok", "args": { "scope": "stack_selected", "pollutant": "nox" } }
+    "missing": { "id": "d_last_ok", "title": "언제부터 끊겼나", "hint": "마지막 정상 수신", "card": "last_ok", "args": { "scope": "stack_selected", "pollutant": "nox" } },
+    "normal": { "id": "d_trend_normal", "title": "최근 어떻게 변했나", "hint": "최근 24시간 추이", "card": "trend", "args": { "scope": "stack_selected", "pollutant": "nox", "period": "h24", "grain": "hour" } }
   },
 
   "next": {
@@ -619,9 +562,6 @@
     "exceed": [
       { "if": { "rows.0.n_events": "gte:1", "arg.scope": "in:stack_selected|stack_named|site_selected|site_named|favorites" }, "card": "rules_quick", "args": { "subject": "report" }, "keep": [], "title": "규정 바로 보기: 초과하면 보고해야 하나", "reason": "초과가 있었습니다. 보고해야 하는지" },
       { "if": { "rows.0.n_events": "gte:2" }, "card": "rules_quick", "args": { "subject": "report" }, "keep": [], "title": "규정 바로 보기: 초과하면 보고해야 하나", "reason": "반복된 초과가 있습니다. 보고 의무 확인" }
-    ],
-    "month_card": [
-      { "if": { "arg.scope": "in:site_selected|site_named" }, "card": "complaint", "args": { "period": "yesterday" }, "keep": ["scope", "name", "target", "pollutant"], "target": "same", "title": "{subject} 민원 대응 한 장", "reason": "기록으로 남기기" }
     ]
   },
 
