@@ -100,7 +100,7 @@ TOOLS: list[tuple[str, str, dict[str, Any], list[str]]] = [
      '예: 가나에너지 1번 굴뚝 3일 NOx 추이 → {"target":"가나에너지 1번 굴뚝","item":"nox","last_hours":72,"metric":"avg_ratio","by":"time"}',
      {"asked": {"type": "array", "items": {"type": "string", "enum": list(ASKED)}, "maxItems": len(ASKED),
                 "description": "이 호출 말고 따로 함께 물은 것만. trend=추이, info=사업장 정보, prediction=예측, law=법령·벌금, report=보고서. 없으면 []."},
-      "metric": _s("*_ratio=허용기준 대비 %, *_value=농도. latest=지금 한 칸(기간을 받지 않는다), avg=기간 평균, max=기간 중 가장 높던 칸('한 번이라도 X'·'한 번도 X 안 한'은 max), lowest=기간 최저. stage_count=지금 한 칸의 단계별 굴뚝 수. "
+      "metric": _s("*_ratio=허용기준 대비 %, *_value=농도. latest=지금 한 칸(기간을 받지 않는다), avg=기간 평균, max=기간 중 가장 높던 칸('한 번이라도 X'·'한 번도 X 안 한'은 max), lowest=기간 최저. stage_count=지금 단계별 굴뚝 수(compare_to로 어제 같은 시각과 견준다). "
                    "events=값이 stage나 %에 든 횟수·칸 수·지속 시간(비우면 초과), events_new=기간에 새로 초과한 곳. missing=값이 빈 칸과 수신('데이터 얼마나 들어왔어'): 빈 횟수(끊긴 횟수)·칸 수·비율·가장 긴 구간. 빈 칸마다 이유(상태)가 붙는다: 가동중지·점검중·보수중·미수신·확인중·미측정. "
                    "change=기간 처음과 끝의 차이, surge=급등해 지금도 높은 곳('상승 조짐'). needs_check=지금 확인할 굴뚝(실측 위험 이상과 AI 사전 예측).", list(METRICS)),
       "target": _TARGET, "name_contains": _NAMES, "region": _REGION, "favorites": _FAV, "item": _ITEM, "period": _PERIOD, "date_from": _FROM, "date_to": _TO,
@@ -204,7 +204,8 @@ def check(name: str, a: Any) -> dict[str, Any]:
             raise BadCall(f"{k}의 형식이 다르다({kind}여야 한다).")
         allowed = p.get("enum") or (p.get("items") or {}).get("enum")
         if allowed and (bad := [x for x in (v if isinstance(v, list) else [v]) if x not in allowed]):
-            raise BadCall(f"{k}에 쓸 수 없는 값: {bad[0]}. 쓸 수 있는 값: {', '.join(allowed)}")
+            home = [o for o, q in props.items() if o != k and bad[0] in (q.get("enum") or (q.get("items") or {}).get("enum") or [])]  # 다른 칸의 값을 넣었으면 그 칸을 알려 준다
+            raise BadCall(f"{k}에 쓸 수 없는 값: {bad[0]}." + (f" 그 값은 {home[0]} 칸의 값이다." if home else "") + f" {k}에 쓸 수 있는 값: {', '.join(allowed)}")
         if k in ("date_from", "date_to"):
             try:
                 date.fromisoformat(v)
