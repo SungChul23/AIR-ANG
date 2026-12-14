@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 import pandas as pd
+import pg8000
 import pytest
 from conftest import MIGRATIONS, utc
 
@@ -332,3 +333,35 @@ def test_ktms_sido_maps_cleansys_labels():
     assert db.ktms_sido("어딘가") is None
     with pytest.raises(ValueError, match="바꿀 수 없는 값"):
         db.validate_sites(_sites().assign(region_sido_cleansys="어딘가:모름"))
+
+
+class _FakeConn:
+    """SQL을 기록하고, 정한 날짜의 요약 질의에서 시간 초과를 낸다. 그 뒤 ROLLBACK도 끊긴 연결처럼 실패한다."""
+
+    def __init__(self, fail_day=None):
+        self.calls, self.fail_day, self.broken = [], fail_day, False
+
+    def run(self, sql, **params):
+        if self.broken:
+            raise pg8000.exceptions.InterfaceError("network error")
+        self.calls.append((sql.strip().split()[0], params.get("days")))
+        if self.fail_day is not None and params.get("days") == [self.fail_day]:
+            self.broken = True
+            raise TimeoutError("timed out")
+
+
+def test_daily_summaries_commit_one_day_at_a_time():
+    """날짜마다 BEGIN … COMMIT. 한 번에 묶으면 40일이 넘을 때 연결 시간 제한에 걸렸다(12-10~)."""
+    conn = _FakeConn()
+    days = [date(2026, 11, 18), date(2026, 11, 17), date(2026, 11, 18)]
+    db.refresh_daily_summaries(conn, days, NOW)
+    assert [c[0] for c in conn.calls] == ["BEGIN", "WITH", "WITH", "COMMIT"] * 2
+    assert [c[1] for c in conn.calls if c[0] == "WITH"] == [[date(2026, 11, 17)]] * 2 + [[date(2026, 11, 18)]] * 2
+
+
+def test_daily_summary_failure_keeps_original_error():
+    """연결이 끊긴 뒤 ROLLBACK 실패("network error")가 원래 오류를 가리지 않는다. 앞 날짜 커밋은 남는다."""
+    conn = _FakeConn(fail_day=date(2026, 11, 18))
+    with pytest.raises(TimeoutError):
+        db.refresh_daily_summaries(conn, [date(2026, 11, 17), date(2026, 11, 18)], NOW)
+    assert ("COMMIT", None) in conn.calls
