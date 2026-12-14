@@ -249,6 +249,14 @@ def test_stage_filter_counts_and_missing(pgdb):
     assert [(x["g0"], x["at"].strftime("%H:%M")) for x in r.rows] == [("가나에너지(주) 굴뚝 1", "12:30")]
 
 
+def test_one_target_is_named_not_looked_up_in_a_list(pgdb):
+    """대상 하나를 고르려고 목록 도구를 쓰지 않는다(12-14 G21): 이름을 그대로 넣으면 후보 폼이 나온다."""
+    info = next(s["toolSpec"]["description"] for s in loop_tools.tool_specs() if s["toolSpec"]["name"] == "data_info")
+    assert "고르려고 list를 쓰지 않는다" in info
+    r = call(pgdb, *one("data_status", target="가나"))
+    assert r.status == "needs_input" and [o["id"] for o in r.needs["options"]] == ["S1", "S5"]
+
+
 def test_stage_count_by_place_stays_a_count(pgdb):
     """'시군구별 위험 이상 굴뚝 수'는 장소별 최고값이 아니라 장소별 수다(12-14 G23). 장소별 수를 더하면 전체 단계별 수·목록 수와 같다."""
     assert loop_tools.inner_calls("data_query", {"metric": "stage_count", "stage": "위험 이상", "by": "sigungu"})[0][0] == "stages"

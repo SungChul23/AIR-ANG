@@ -81,6 +81,9 @@ def _site_option(s: dict) -> dict:
     return {"id": s["site_id"], "label": f"{s['display_name']}" + (f" ({region})" if region else "")}
 
 
+PICK_MAX = 20  # 이름 후보 폼에 보이는 사업장 수
+
+
 def _needs(tool: str, slot: str, message: str, options: list[dict]) -> ToolResult:
     return ToolResult(tool, "needs_input", needs={"slot": slot, "message": message, "options": options})
 
@@ -152,11 +155,12 @@ def resolve_scope(ctx: Ctx, args: dict, tool: str, *, want: str) -> Scope | Tool
         name, code = split_name_code(raw)
         if not code:
             name = re.sub(r"\s*굴뚝들?\s*$", "", name) or name  # '사아정유 굴뚝'(번호 없이): 굴뚝은 사업장 이름이 아니다(12-05)
-        found = find_sites(db, name, limit=8)
+        found = find_sites(db, name, limit=PICK_MAX + 1)
         if not found and not code:  # '가나에너지 1'(번·굴뚝 없이 끝에 번호만): 이름 전체로 못 찾을 때만 끝 숫자를 굴뚝 번호로(12-05 Haiku)
             m = _BARE_TAIL.match(name)
-            if m and (alt := find_sites(db, m.group(1), limit=8)):
+            if m and (alt := find_sites(db, m.group(1), limit=PICK_MAX + 1)):
                 name, code, found = m.group(1), m.group(2), alt
+        found.sort(key=lambda s: (s["match_rank"] != 0, -len(s["stack_codes"] or []), s["display_name"]))  # 후보 순서: 이름이 꼭 맞는 곳, 굴뚝이 많은 곳(대화·즐겨찾기는 아래에서 맨 앞으로)
         exact = [s for s in found if s["match_rank"] == 0]
         pick = exact if len(exact) == 1 else (found if len(found) == 1 else None)
         if pick is None and found:  # 후보 여럿: 대화에 나온 곳이 하나면 그것, 아니면 대화·즐겨찾기를 앞에(12-06 결정 (가))
@@ -171,7 +175,10 @@ def resolve_scope(ctx: Ctx, args: dict, tool: str, *, want: str) -> Scope | Tool
                 if maybe:
                     return _needs(tool, "target", f"'{_short(name)}'에 맞는 사업장을 찾지 못했습니다. 혹시 이 사업장입니까?", [_site_option(s) for s in maybe])
                 return ToolResult(tool, "error", notices=[f"'{_short(name)}'에 맞는 사업장을 찾지 못했습니다. 이름의 일부만 입력해도 찾습니다."])
-            return _needs(tool, "target", "어느 사업장입니까?", [_site_option(s) for s in found])
+            more = len(found) > PICK_MAX  # 후보는 말없이 자르지 않는다(12-14 G21: 13곳 중 8곳만 보였다)
+            lead = (f"'{_short(name)}'로 찾은 사업장이 {PICK_MAX}곳이 넘어 앞 {PICK_MAX}곳만 보입니다. 지역이나 이름을 더 붙여 주시거나 아래에서 골라 주십시오."
+                    if more else f"'{_short(name)}'로 찾은 사업장 {len(found)}곳 중 어느 곳입니까?")
+            return _needs(tool, "target", lead, [_site_option(s) for s in found[:PICK_MAX]])
         s = pick[0]
         if want == "stack" or kind == "stack_named":
             return _stack_of_site(db, tool, s["site_id"], s["display_name"], code, s["stack_codes"])

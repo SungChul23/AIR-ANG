@@ -72,6 +72,15 @@ class TestScope:
         assert r.status == "needs_input"
         assert {o["id"] for o in r.needs["options"]} == {"S1", "S5"} and "화성시" in " ".join(o["label"] for o in r.needs["options"])
 
+    def test_site_candidates_say_how_many_and_are_never_cut_silently(self, pgdb, monkeypatch):
+        """이름 후보(12-14 G21): 몇 곳 중인지 말하고, 굴뚝이 많은 곳부터, 상한을 넘으면 잘렸다고 말한다."""
+        args = {"scope": "site_named", "name": "가나", "pollutant": "nox", "period": "yesterday", "measure": "mean"}
+        r = run(pgdb, "site_view", args)
+        assert [o["id"] for o in r.needs["options"]] == ["S1", "S5"] and r.needs["message"] == "'가나'로 찾은 사업장 2곳 중 어느 곳입니까?"  # 굴뚝 2개인 S1이 굴뚝 없는 S5보다 앞
+        monkeypatch.setattr("app.tools.plan_call.PICK_MAX", 1)
+        r = run(pgdb, "site_view", args)
+        assert [o["id"] for o in r.needs["options"]] == ["S1"] and "1곳이 넘어 앞 1곳만" in r.needs["message"]
+
     def test_unknown_name_is_an_error_with_a_hint(self, pgdb):
         r = run(pgdb, "value", {"scope": "stack_named", "name": "없는회사 1번", "pollutant": "nox", "period": "latest", "measure": "last"})
         assert r.status == "error" and "찾지 못했습니다" in r.notices[0]

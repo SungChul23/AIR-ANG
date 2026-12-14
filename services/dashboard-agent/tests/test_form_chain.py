@@ -140,9 +140,11 @@ def test_candidates_after_the_form_still_finish_the_question(chat):
     picked = fill(chat, no_model, {"card": "value", "args": {**FILL["args"], "name": "가나"}})
     assert picked["result"]["status"] == "needs_input" and not no_model.seen
     opt = picked["result"]["needs"]["options"][0]
-    bd = Fake([{"text": "고른 굴뚝은 표와 같습니다."}])
+    assert opt["id"] == "S1"  # 굴뚝이 많은 곳이 먼저(12-14 G21)
+    said = "가나에너지(주) 굴뚝 2의 NOx는 92.0%(위험)입니다."  # 값이 있는 곳을 골랐으니 그 값을 말해야 답 검사를 통과한다
+    bd = Fake([{"text": said}])
     out = fill(chat, bd, {"card": "value", "args": {**FILL["args"], "name": "가나", "target": opt["id"]}}, source="pick")
-    assert out["text"] == "고른 굴뚝은 표와 같습니다." and Q in bd.seen[0]["messages"][-1]["content"][0]["text"]
+    assert out["text"] == said and Q in bd.seen[0]["messages"][-1]["content"][0]["text"]
     assert len(bd.seen[0]["messages"]) == 1  # 폼·후보 턴은 앞 대화로 되풀이하지 않는다
 
 
