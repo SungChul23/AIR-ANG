@@ -723,7 +723,7 @@ RDS 판정·에이전트 뷰 (읽기 전용 역할) ─────────�
 
 | 영역 | 고른 것 | 버린 대안 | 고른 이유 | 받아들인 대가 |
 |---|---|---|---|---|
-| LLM 플랫폼 | **Bedrock** | 외부 LLM API 직접 호출 | 📌 (C 답 대기) API 키 대신 IAM, Guardrails·KB와 한 서비스 | 모델 선택지가 Bedrock 목록으로 제한 |
+| LLM 플랫폼 | **Bedrock** | Anthropic API 키로 직접 호출 | 공개 저장소라 **API 키 대신 IAM 역할**로 호출(서버는 인스턴스 역할, 비밀값이 하나 줄어듦). Guardrails·Knowledge Base·임베딩(Titan)이 같은 서비스·같은 권한 체계로 붙고, 호출 비용이 AWS 비용 기록에 함께 잡혀 운영 현황판에서 같이 봄. Converse API 하나라 모델 교체가 ID 한 줄 | AWS에 묶임, 새 모델은 Bedrock에 올라온 뒤에 씀, global 추론 프로필이라 요청이 서울 밖 리전에서 처리될 수 있음 |
 | 에이전트 모델 | Claude Haiku 4.5 | 더 큰 모델 | 도구 고르기엔 충분, 비용 | 그래도 전체 비용의 45% — 캐시가 안 걸린 큰 프롬프트를 시험 중 반복 호출한 몫이 컸음 |
 | 에이전트 구조 | 직접 설계한 Supervisor | LangGraph 기본 Supervisor+ReAct | 같은 정답, 비용 1/4·시간 1/3 | 직접 유지보수 |
 | 벡터 저장소 | **OpenSearch** (로그 검색 도메인에 함께) | RDS pgvector, OpenSearch Serverless | 서비스 로그를 한곳에 모아 운영 관점에서 보려고 OpenSearch를 먼저 뒀는데, 같은 엔진이 벡터 검색도 하고 Bedrock 지식 기반이 기본으로 연결합니다. 그래서 RAG 인덱스를 같은 도메인에 얹어 검색 서버를 하나로 끝냈고, 한국어 형태소 키워드와 섞는 HYBRID 검색도 바로 썼습니다. pgvector는 비용 때문에 RDS를 꺼 두는 날 검색까지 멈춥니다 | 로그와 RAG가 단일 노드(t3.small)를 나눠 씀 — 한쪽이 무거우면 다른 쪽도 느려짐 |
