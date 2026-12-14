@@ -116,18 +116,34 @@ ITEMS = ("nox", "sox")  # E KPI 카드는 항목마다 한 줄
 # 처음에는 선택하지 않는다(KPI에 섞이지 않게). 기록은 지우지 않는다
 PAST_CLF = "지난 분류 모델 (비교용 · N4.1-C·N5.1-C·S3-C)"
 PAST_REG = "지난 회귀 모델 (비교용 · N6.3-R·S6.2-R)"
+# 지금 운영 중인 모델은 이름 앞에 [최신]을 붙인다(드롭다운에서 지난 모델과 헷갈리지 않게).
 OPERATING_MODELS = {
-    "N5.2-C": "N5.2-C (NOx 분류 · 60분 안 90% 진입)",
-    # 2026-12-11 E 요청: SOx 분류를 S5.1-C(대만 학습, 재현율 20~30%) → S8.1-C(국내 K-TMS 학습)로 교체해 주말 동안 지켜본다
-    "S8.1-C": "S8.1-C (SOx 분류 · 국내 학습 · 60분 안 90% 진입)",
-    "N6.2-R": "N6.2-R (NOx 회귀 · 변화량 방식 60분 뒤 비율)",
-    "S6.3-R": "S6.3-R (SOx 회귀 · 직접 방식 60분 뒤 비율)",
+    "N5.2-C": "[최신] N5.2-C (NOx 분류 · 60분 안 90% 진입)",
+    # 2026-12-11 E 요청: SOx 분류를 S5.1-C(대만 학습, 재현율 20~30%) → S8.1-C(국내 K-TMS 학습, 임계 0.204)
+    # 2026-12-14 E 요청: 같은 모델의 임계값만 0.225로 바꾼 패키지 S8.1-C-T1. model_id는 S8.1-C 그대로라 임계값으로 나눈다(MODEL_MATCH)
+    "S8.1-C-T1": "[최신] S8.1-C-T1 (SOx 분류 · 국내 학습 · 임계 0.225 · 12-14~)",
+    "N6.2-R": "[최신] N6.2-R (NOx 회귀 · 변화량 방식 60분 뒤 비율)",
+    "S6.3-R": "[최신] S6.3-R (SOx 회귀 · 직접 방식 60분 뒤 비율)",
 }
 # 바로 전 운영 모델: 드롭다운에 따로 한 항목으로 보이지만 기본 선택에는 넣지 않는다(KPI에 섞이지 않게).
 # S8.1-C가 나아지지 않으면 되돌리므로 지난 모델 묶음(PAST_CLF)에 넣지 않고 나란히 비교할 수 있게 둔다
 COMPARE_MODELS = {
+    "S8.1-C": "S8.1-C (SOx 분류 · 국내 학습 · 임계 0.204 · 12-11~12-14 운영, 비교용)",
     "S5.1-C": "S5.1-C (SOx 분류 · 대만 학습 · 12-11까지 운영, 비교용)",
 }
+# 표시 키 → (채점 뷰의 model_id, 더 붙일 조건). 없으면 키가 곧 model_id. 같은 model_id면 조건이 있는 쪽을 먼저 본다(ifelse 순서)
+MODEL_MATCH = {
+    "S8.1-C-T1": ("S8.1-C", "{threshold} >= 0.22"),  # metadata 임계값 0.225(T1) vs 0.204(이전)
+}
+
+
+def _model_id(key: str) -> str:
+    return MODEL_MATCH.get(key, (key, ""))[0]
+
+
+def _match(key: str) -> str:
+    mid, extra = MODEL_MATCH.get(key, (key, ""))
+    return f"{{model_id}} = '{mid}'" + (f" AND {extra}" if extra else "")
 
 CALCS: list[tuple[str, str, str]] = [
     # A
@@ -179,12 +195,12 @@ CALCS: list[tuple[str, str, str]] = [
     # 운영 모델은 이름(뜻)으로, 지난 모델은 한 항목(PAST_*)으로 묶는다. 기본 선택은 운영 모델만(OPERATING_MODELS).
     # 지난 모델을 고르면 채점 표에는 model_id별로 따로 나온다
     ("score", "clf_model", "ifelse(" + ", ".join(
-        f"right({{slot}}, 4) = '_clf' AND {{model_id}} = '{m}', '{label}'"
-        for m, label in {**OPERATING_MODELS, **COMPARE_MODELS}.items() if m.endswith("-C"))
+        f"right({{slot}}, 4) = '_clf' AND {_match(m)}, '{label}'"
+        for m, label in {**OPERATING_MODELS, **COMPARE_MODELS}.items() if _model_id(m).endswith("-C"))
         + f", right({{slot}}, 4) = '_clf', '{PAST_CLF}', '')"),
     ("score", "reg_model", "ifelse(" + ", ".join(
-        f"right({{slot}}, 4) = '_reg' AND {{model_id}} = '{m}', '{label}'"
-        for m, label in OPERATING_MODELS.items() if m.endswith("-R"))
+        f"right({{slot}}, 4) = '_reg' AND {_match(m)}, '{label}'"
+        for m, label in OPERATING_MODELS.items() if _model_id(m).endswith("-R"))
         + f", right({{slot}}, 4) = '_reg', '{PAST_REG}', '')"),
     # 014 보조: 분류 라벨(+30 또는 +60분 ≥ 90) 기준 회귀 진입 재현율. 분류와 나란히 볼 때만
     # B 연기 라이브: 송출 효율 = 송출한 시간 중 그 1분에 시청자가 있던 시간 (보는 사람이 있을 때만 송출, R16)
@@ -761,8 +777,8 @@ def e_model() -> dict:
         return {"FilterId": fid, "Column": _col(s, "slot"), "Configuration": {"FilterListConfiguration": {
             "MatchOperator": "CONTAINS", "CategoryValues": values}}}
 
-    clf_labels = [v for k, v in OPERATING_MODELS.items() if k.endswith("-C")]
-    reg_labels = [v for k, v in OPERATING_MODELS.items() if k.endswith("-R")]
+    clf_labels = [v for k, v in OPERATING_MODELS.items() if _model_id(k).endswith("-C")]
+    reg_labels = [v for k, v in OPERATING_MODELS.items() if _model_id(k).endswith("-R")]
 
     def pick(fid: str, col: str, labels: list[str]) -> dict:
         # 기본값 = 운영 모델 전부. 지난 모델 행(빈 값)은 들어가지 않는다
