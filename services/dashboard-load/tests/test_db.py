@@ -278,9 +278,14 @@ def test_app_role_cannot_write_obs_or_ref_but_can_write_app(pg):
     pg.run("SET ROLE tms_app")
     try:
         pg.run("INSERT INTO app.user_favorite (user_sub, target) VALUES ('u1', 's1')")
-        pg.run("SELECT embedding <=> embedding FROM rag.doc_chunk")  # pgvector 사용 가능
     finally:
         pg.run("RESET ROLE")
+
+
+def test_rag_schema_dropped(pg):
+    """017: 쓰지 않던 rag 스키마와 pgvector는 지워져 있다."""
+    assert _count(pg, "SELECT count(*) FROM pg_namespace WHERE nspname = 'rag'") == 0
+    assert _count(pg, "SELECT count(*) FROM pg_extension WHERE extname = 'vector'") == 0
 
 
 def test_loader_role_cannot_write_site_map(pg):

@@ -12,7 +12,7 @@
 | `load.py` | 원본 범위, C의 규칙 호출, 적재용 정리 (DB 없이 테스트) |
 | `db.py` | IAM 토큰 접속, UPSERT, 일일 요약·매핑 점검 SQL, 마이그레이션, 사업장 목록 적재 |
 | `run_dashboard_load.py` | 사람 명령: `migrate` · `load-ref` · `backfill` · `status` |
-| `migrations/*.sql` | 스키마 `ref`·`obs`·`ops`·`app`·`rag`, 계정 `tms_loader`·`tms_app` |
+| `migrations/*.sql` | 스키마 `ref`·`obs`·`ops`·`app`·`ml` (`rag`는 017에서 지움), 계정 `tms_loader`·`tms_app` |
 | `certs/global-bundle.pem` | RDS 공용 CA 번들 (공개 인증서, https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem) |
 | `build_layer.sh` | pg8000 레이어 zip (`terraform plan` 전에 실행) |
 
@@ -24,7 +24,7 @@
   ssh -i tms-bastion.pem -L 5433:<db_host>:5432 ec2-user@bastion.smokestack-guard.store
   python run_dashboard_load.py migrate --dry-run
   ```
-- D 앱: `tms_app`, IAM 인증. `ref`·`obs` 읽기, `app`·`rag` 쓰기.
+- D 앱: `tms_app`, IAM 인증. `ref`·`obs` 읽기, `app` 쓰기.
 
 ## 테스트
 
