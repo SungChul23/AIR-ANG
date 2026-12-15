@@ -423,12 +423,12 @@ def _stage_list(rows: list[dict], scope: Scope, items: list[str], period: Period
         part = sum(1 for r in rows if r["ratio"] is not None and r["ratio"] < below and r["n_known"] < r["n_items"])
         over = sum(1 for r in rows if r["ratio"] is not None and r["ratio"] >= below)
         label = f"내내 기준 대비 {below:g}% 미만"
-        rest = f"{below:g}% 이상이 있던 곳 {over}곳, 일부 물질의 값이 없어 뺀 곳 {part}곳, 값이 없는 곳 {sum(1 for r in rows if r['ratio'] is None)}곳"
+        out_of = {f"{below:g}% 이상이 있던 곳": over, "일부 물질의 값이 없어 뺀 곳": part, "값이 없는 곳": sum(1 for r in rows if r["ratio"] is None)}
         note = "정상으로 측정된 칸만 봤습니다. 기간 중 값이 빈 칸의 상태는 알 수 없습니다."
     else:
         pick = STAGES[: STAGES.index(str(stage)) + 1] if or_above else (stage,)
         hit, label = [r for r in rows if r["stage"] in pick], f"{stage}{' 이상' if or_above else ''}"
-        rest = ", ".join(f"{s} {n}곳" for s in STAGES if s not in pick and (n := sum(1 for r in rows if r["stage"] == s)))
+        out_of = {s: n for s in STAGES if s not in pick and (n := sum(1 for r in rows if r["stage"] == s))}
         note = STAGE_NOTE
     hit.sort(key=lambda r: ((r["ratio"] is None), (r["ratio"] or 0) * (1 if sort == "low" else -1), r["stack_key"]))
     out = [{"place": _name(r), "stack_key": r["stack_key"], "site_id": r["site_id"], "stage": r["stage"], "top_item": ITEM_LABEL.get(r["top_item"] or ""), "ratio": _pct(r["ratio"]),
@@ -436,8 +436,10 @@ def _stage_list(rows: list[dict], scope: Scope, items: list[str], period: Period
     cols = [col("place", "굴뚝"), col("stage", "단계"), col("top_item", "가장 높은 물질"), col("ratio", "기준 대비" if below is None else "기간 최고 기준 대비", "%"), col("at", "측정 시각")]
     if any(x["unknown"] for x in out):
         cols.append(col("unknown", "값이나 기준이 없는 물질"))
-    summary = {"line": f"굴뚝 {len(rows)}곳 중 {label}인 곳은 {len(hit)}곳입니다. 나머지는 {rest or '없습니다'}.", "n_stacks": len(rows), "n_hit_stacks": len(hit), "n_hit_sites": len({r["site_id"] for r in hit}),
-               "n_rows_total": len(hit)}
+    rest = ", ".join(f"{k} {n}곳" for k, n in out_of.items() if n or below is not None)
+    # 조건에 들지 않은 곳은 글 한 줄이 아니라 칸으로도 준다(12-15 R21: 글의 '나머지'에 든 37곳·575곳을 '이 중에는'으로 옮겨 적었다)
+    summary = {"line": f"굴뚝 {len(rows)}곳 중 {label}인 곳은 {len(hit)}곳입니다. 조건에 들지 않은 곳은 {rest or '없습니다'}.", "n_stacks": len(rows), "n_hit_stacks": len(hit),
+               "n_hit_sites": len({r["site_id"] for r in hit}), "n_rows_total": len(hit), "not_hit": out_of}
     if below is None and or_above and len(pick) > 1:  # '~ 이상' 목록의 단계별 수(전체로. 표는 40곳뿐이다)
         summary["hit_stages"] = {s: sum(1 for r in hit if r["stage"] == s) for s in pick}
     if stage in STAGES[1:4] and not or_above:  # 이 목록에 없는 더 높은 단계(12-10: 위험만 보고 99.4%를 '가장 초과한 곳'이라고 했다)

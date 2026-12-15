@@ -304,8 +304,10 @@ def _for_model(res: Any, text: str, must: list[str] | None = None) -> str:
     sm = d.get("summary") or {}
     if counts := {k: sm[v] for k, v in (("조건에 맞는 굴뚝 수", "n_hit_stacks"), ("조건에 맞는 사업장 수", "n_hit_sites"), ("조회한 굴뚝 수", "n_stacks"), ("사업장 수", "n_sites"),
                                                   ("단계별 굴뚝 수(전체)", "stage_counts"), ("60분 안 위험 진입을 예측한 곳", "n_ai_warn"), ("전체 결측률(%)", "missing_rate"), ("측정 상태별 굴뚝 수(한 굴뚝이 여러 상태에 들 수 있음)", "by_reason")) if sm.get(v) is not None}:
-        if (n_hit := int(sm.get("n_hit_stacks") or 0)) > 5:  # 앞 5곳만 적게 하므로(WRITE_NOW) 나머지 수도 준다. 모델이 빼면 결과에 없는 숫자가 된다
-            counts["앞 5곳을 적었을 때 나머지"] = n_hit - 5
+        if (n_hit := int(sm.get("n_hit_stacks") or 0)) > 5:  # 앞 5곳만 적게 하므로(WRITE_NOW) 그 밖의 수도 준다. 모델이 빼면 결과에 없는 숫자가 된다
+            counts["조건에 맞는데 앞 5곳 밖인 굴뚝 수"] = n_hit - 5  # '나머지'라 부르지 않는다: 조건에 들지 않은 곳과 헷갈렸다(12-15 R21)
+        if sm.get("not_hit"):
+            counts["조건에 들지 않은 굴뚝 수(조건에 맞는 수에 들지 않음)"] = sm["not_hit"]
         body["counts"] = counts
     if sm.get("condition"):
         body["condition"] = f"{sm['condition']}인 것만 본 결과"

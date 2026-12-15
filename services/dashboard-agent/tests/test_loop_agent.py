@@ -496,6 +496,20 @@ def test_not_stage_is_below_where_that_stage_starts(pgdb):
     assert never.summary == ask_data(pgdb, metric="max_ratio", below_pct=100, period="today").summary
 
 
+def test_stacks_outside_the_condition_are_counted_apart(pgdb):
+    """12-15 R21: 글의 '나머지'(조건에 들지 않은 곳)를 '이 중에는'으로 옮겨 적었다. 들지 않은 곳은 칸으로 따로, 앞 5곳 밖의 수는 '나머지'라 부르지 않는다."""
+    import json
+
+    from app.loop_agent import _for_model
+
+    for a in ({"metric": "max_ratio", "below_pct": 100, "period": "today"}, {"metric": "latest_ratio", "stage": "정상"}):
+        r = ask_data(pgdb, **a)
+        out = r.summary["not_hit"]
+        assert r.summary["n_hit_stacks"] + sum(out.values()) == r.summary["n_stacks"] and "조건에 들지 않은 곳은" in r.summary["line"]
+        counts = json.loads(_for_model(r, ""))["counts"]
+        assert counts["조건에 들지 않은 굴뚝 수(조건에 맞는 수에 들지 않음)"] == out and not any("나머지" in k for k in counts)
+
+
 def test_stage_comparison_gives_both_counts(pgdb):
     for a in ({"metric": "latest_ratio", "stage": "위험"}, {"metric": "stage_count", "stage": "위험"}, {"metric": "latest_ratio", "stage": "주의 이상"}, {"metric": "latest_ratio", "stage": "정상"}):
         r = ask_data(pgdb, **a, compare_to="yesterday_same_time")
