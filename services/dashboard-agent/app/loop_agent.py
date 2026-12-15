@@ -37,14 +37,18 @@ SYSTEM = (
     "결과를 보고 모자라면 도구를 더 부르고, 충분하면 답한다. 도구가 칸이 틀렸다고 하면 이유대로 고쳐 다시 부른다. "
     "답은 물은 것부터 모두 말하고 물질, 단위, 측정 시각을 함께 적는다. 개수는 counts를 쓰고, 결과에 없는 숫자·비교·평가는 만들거나 짐작하지 않는다. "
     "핵심 값만 **굵게** 쓰고, 여럿이면 '-' 목록 한 단계로 쓴다. 표·제목(#)·가로줄은 쓰지 않는다(표는 화면이 보여 준다). "
+    f"{STAGE_TEXT} "  # 단계 범위는 기본 지식 한 곳에(12-15). 도구 칸에는 범위로 하는 일만 둔다
     "값이 없거나 허용기준이 없는 곳을 정상이라고 하지 않는다. 초과는 측정 사실이며 법적 위반이라고 단정하지 않는다. "
     "'지금'은 가장 최근에 들어온 측정 칸이다(공개 자료는 보통 70분쯤 늦다). "
     "배출량(유량 자료 없음), 여러 굴뚝 합계, CCTV 영상 내용은 볼 수 없다."
 )
 
 # 결과와 함께 모델에게 주는 배경 사실(결과 종류마다 한 줄). 답 글이 아니라 결과를 읽는 법이다
-_MEASURE = (f"기준 대비 %는 그 굴뚝의 허용기준에 댄 값이다(굴뚝마다 기준이 다르다). {STAGE_TEXT} "
+_MEASURE = ("기준 대비 %는 그 굴뚝의 허용기준에 댄 값이다(굴뚝마다 기준이 다르다). "  # 단계 범위는 SYSTEM에 있다
             "정상이 아닌 상태의 칸은 판정에서 뺀다. 값이 없는 칸은 0이 아니라 없음이다. 측정값(ppm, mg/Sm³)은 농도이며 배출량이 아니다.")
+# 숫자 대조·유출 검사의 기준 글에서는 단계 범위를 뺀다(12-15에 SYSTEM으로 옮김): 조회 없이 '경고는 90%부터'처럼 지어낸 수가 SYSTEM에 있어 통과하지 않게,
+# 단계 뜻을 풀어 쓴 답이 프롬프트 유출로 막히지 않게. 단계 범위는 전처럼 측정 결과가 있을 때만 근거로 친다
+_SYSTEM_FACTS = SYSTEM.replace(STAGE_TEXT, "")
 _AI = ("AI 예측은 NOx·SOx만, 판정 시각부터 60분 안에 기준의 90%(위험)에 들어설지만 본다. 주의·경고에 들어설지는 예측하지 않는다. 경고가 아니라 참고이며, 단계는 실측 규칙이 정한다.")
 BACKGROUND = {**dict.fromkeys(("now_status", "data", "surge", "period_report", "events", "missing", "stages"), _MEASURE),
               **dict.fromkeys(("decision_status", "decision_history", "decision_check", "forecast"), _AI), "needs_check": f"{_MEASURE} {_AI}",
@@ -477,7 +481,7 @@ def _run(*, g_text: str, inp: Any, out: dict[str, Any], tr: Any, led: Any, db: A
     guide = "\n".join(t["toolSpec"]["description"] for t in tools)
     done: list[Any] = []
     past_text = [c["text"] for m in past for c in m["content"] if "text" in c]
-    facts: list[str] = [when, g_text, SYSTEM, *past_text[-6:]]  # 최근 세 턴의 값은 '아까보다'처럼 다시 말할 수 있다
+    facts: list[str] = [when, g_text, _SYSTEM_FACTS, *past_text[-6:]]  # 최근 세 턴의 값은 '아까보다'처럼 다시 말할 수 있다
     errors: list[str] = []  # 조회하지 못한 이유(마지막까지 결과가 없으면 이것이 답이다)
     redo: list[dict[str, Any]] = []  # 다시 쓰게 한 글과 그 이유
     todo: set[str] = set()  # 질문이 함께 물은 것(ASKED)과 그중 조회한 것
@@ -512,6 +516,8 @@ def _run(*, g_text: str, inp: Any, out: dict[str, Any], tr: Any, led: Any, db: A
         out.setdefault("plans", []).append(plan)
         if _law_found(res):
             return LAW_SHOWN
+        if _MEASURE in (BACKGROUND.get(res.tool) or ""):
+            facts.append(STAGE_TEXT)
         facts.append(_for_model(res, said, must))
         return facts[-1]
 
@@ -759,7 +765,7 @@ def _run(*, g_text: str, inp: Any, out: dict[str, Any], tr: Any, led: Any, db: A
         answer = "\n\n".join(x for x in (answer, note) if x)
     if filled is not None and not says_any(answer, filled.result.to_dict()):  # 다시 쓰게 해도 빠졌다
         answer = f"{render(filled.result)}\n\n{answer}"
-    if leaks_prompt(answer, f"{SYSTEM}\n{guide}"):
+    if leaks_prompt(answer, f"{_SYSTEM_FACTS}\n{guide}"):
         tr.add("code", "출력 검사", "시스템 프롬프트를 옮긴 글을 막음")
         return {**out, "status": "blocked", "text": LEAK_REPLY}
     if not done and guardrail is not None:
