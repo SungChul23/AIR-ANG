@@ -63,6 +63,15 @@ def test_chosen_two_items_drive_the_table_order_and_units(pgdb, seven):
     assert set(s["sections"]["other_items"]) == {"nox", "sox"} and s["sections"]["exceed"]["hcl"]["slots"] == 2
 
 
+def test_card_form_items_pick_the_table_and_auto_keeps_the_default(pgdb, seven):
+    r = call(pgdb, "report", {**REPORT, "item_1": "hcl", "item_2": "dust"})
+    assert [x["id"] for x in r.summary["items"]] == ["hcl", "tsp"]
+    one = call(pgdb, "report", {**REPORT, "item_1": "hcl", "item_2": "none"})
+    assert [x["id"] for x in one.summary["items"]] == ["hcl"]
+    auto = call(pgdb, "report", {**REPORT, "item_1": "auto", "item_2": "none"})
+    assert [x["id"] for x in auto.summary["items"]] == ["nox", "sox"] and auto.summary["items_choice"]["shown"] == ["nox", "sox"]
+
+
 def test_text_names_the_chosen_items_and_the_rest_line(pgdb, seven):
     from app.tools.render import render
 

@@ -1,6 +1,6 @@
 {
   "$comment": "카드 카탈로그(유일한 원본). 화면(web-v2 agent/cards/cards.json은 이 파일의 복사본)·서버 검증(app/tools/catalog.py)·문서(scripts/gen_card_doc.py)가 모두 이 파일만 읽는다. 고친 뒤에는 version을 올리고 scripts/sync_catalog.sh로 화면에 복사한다.",
-  "version": "2026-12-15.5",
+  "version": "2026-12-15.6",
 
   "slots": {
     "scope": {
@@ -28,6 +28,32 @@
         { "id": "hf", "label": "불화수소(HF)", "unit": "ppm" },
         { "id": "nh3", "label": "암모니아(NH₃)", "unit": "ppm" },
         { "id": "co", "label": "일산화탄소(CO)", "unit": "ppm" }
+      ]
+    },
+    "item_1": {
+      "type": "enum", "label": "표 물질 1",
+      "choices": [
+        { "id": "auto", "label": "자동(재는 물질, 3가지 이상이면 NOx·SOx)" },
+        { "id": "nox", "label": "질소산화물(NOx)" },
+        { "id": "sox", "label": "황산화물(SOx)" },
+        { "id": "dust", "label": "먼지(TSP)" },
+        { "id": "hcl", "label": "염화수소(HCl)" },
+        { "id": "hf", "label": "불화수소(HF)" },
+        { "id": "nh3", "label": "암모니아(NH₃)" },
+        { "id": "co", "label": "일산화탄소(CO)" }
+      ]
+    },
+    "item_2": {
+      "type": "enum", "label": "표 물질 2",
+      "choices": [
+        { "id": "none", "label": "없음" },
+        { "id": "nox", "label": "질소산화물(NOx)" },
+        { "id": "sox", "label": "황산화물(SOx)" },
+        { "id": "dust", "label": "먼지(TSP)" },
+        { "id": "hcl", "label": "염화수소(HCl)" },
+        { "id": "hf", "label": "불화수소(HF)" },
+        { "id": "nh3", "label": "암모니아(NH₃)" },
+        { "id": "co", "label": "일산화탄소(CO)" }
       ]
     },
     "period": {
@@ -336,7 +362,9 @@
         { "slot": "date_from", "required": true, "visibleWhen": { "kind": ["range"] } },
         { "slot": "date_to", "required": true, "visibleWhen": { "kind": ["range"] } },
         { "slot": "time_from", "required": true, "default": "00:00", "visibleWhen": { "kind": ["range"], "scope": ["site_selected", "site_named", "stack_selected", "stack_named"] } },
-        { "slot": "time_to", "required": true, "default": "24:00", "visibleWhen": { "kind": ["range"], "scope": ["site_selected", "site_named", "stack_selected", "stack_named"] } }
+        { "slot": "time_to", "required": true, "default": "24:00", "visibleWhen": { "kind": ["range"], "scope": ["site_selected", "site_named", "stack_selected", "stack_named"] } },
+        { "slot": "item_1", "required": false, "default": "auto" },
+        { "slot": "item_2", "required": false, "default": "none", "visibleWhen": { "item_1": ["nox", "sox", "dust", "hcl", "hf", "nh3", "co"] } }
       ]
     },
     {

@@ -691,7 +691,8 @@ def _card_report(ctx: Ctx, a: dict, scope: Scope) -> ToolResult:
     if kind not in (*REPORT_KINDS, "date", "range"):
         raise PlanError("만들 리포트의 종류를 다시 선택해 주십시오.")
     as_of, big = _asof(ctx), rr.is_big(scope)
-    pol = report_pollutants(a.get("pollutants"))  # 12-09: 표에 넣을 물질(최대 2). 비우면 범위가 재는 물질로(3종 이상이면 NOx·SOx + 고르기 안내)
+    picked = [v for v in (a.get("item_1"), a.get("item_2")) if v and v not in ("auto", "none")]  # 카드 폼의 표 물질 1·2(12-15)
+    pol = report_pollutants(a.get("pollutants") or picked)  # 12-09: 표에 넣을 물질(최대 2). 비우면 범위가 재는 물질로(3종 이상이면 NOx·SOx + 고르기 안내)
     timed = str(a.get("time_from") or "00:00") != "00:00" or str(a.get("time_to") or "24:00") != "24:00"
     if timed and (big or kind != "range"):
         return ToolResult("report", "error", notices=["시간대는 굴뚝 하나·사업장 하나의 '기간 지정'에서만 조정할 수 있습니다. 큰 범위는 하루 단위로 봅니다."])
@@ -796,7 +797,7 @@ CARD_ONLY: dict[str, Handler] = {
     "overnight": _h(_card_overnight, "any", "pollutant", "since"),
     "region_compare": _h(_card_region_compare, "site", "pollutant", "period", "date"),
     "device_suspect": _h(_card_device_suspect, "stack", "pollutant", "period", "date"),
-    "report": _h(_card_report, "any", "kind", "date", "date_from", "date_to", "time_from", "time_to", "pollutants"),
+    "report": _h(_card_report, "any", "kind", "date", "date_from", "date_to", "time_from", "time_to", "pollutants", "item_1", "item_2"),
     "month_card": _h(_card_month_card, "any", "pollutant", "period"),
     "complaint": _h(_card_complaint, "site", "pollutant", "period", "date"),
     "why_now": _h(_card_why_now, "stack", "pollutant"),  # 측정값 판단 근거(12-08: 데이터 Agent 도구, 정해진 말투 고정 계획은 지움)
