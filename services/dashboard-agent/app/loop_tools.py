@@ -109,7 +109,7 @@ TOOLS: list[tuple[str, str, dict[str, Any], list[str]]] = [
       "last_hours": {"type": "integer", "minimum": 1, "maximum": 168, "description": "최근 몇 시간(3일이면 72)."},
       "by": _s("묶는 단위. 비우면 굴뚝별. site는 사업장을 물었을 때. time=시간 흐름(추이), hour_of_day=0~23시별.", BY),
       "stage": _s("이 단계인 곳만. ratio 지표·events·surge에 쓴다. 'X 이상'은 X부터 초과까지 모두다. "
-                    "'초과·기준 넘은'은 초과(위험 이상이 아니다), '경고 이상'은 경고 이상. 정상=지금 재는 물질이 모두 정상(latest_ratio에만). 값 없음=그때 정상 값이 하나도 없는 굴뚝(빈 칸의 횟수·이유는 missing).", STAGES),
+                    "'초과·기준 넘은'은 초과(위험 이상이 아니다), '경고 이상'은 경고 이상. 정상=지금 재는 물질이 모두 정상(latest_ratio에만). 기준 대비 문턱 %('N% 이상·미만')를 말하면 stage가 아니라 at_least_pct·below_pct다. 값 없음=그때 정상 값이 하나도 없는 굴뚝(빈 칸의 횟수·이유는 missing).", STAGES),
       "not_stage": _s("이 단계에 닿지 않은 곳만(그 단계가 시작하는 % 미만). latest_ratio면 지금, max_ratio면 기간 내내.", NOT_STAGES),
       "at_least_pct": {"type": "number", "description": "기준 대비 이 % 이상. 숫자를 말했을 때만."},
       "below_pct": {"type": "number", "description": "기준 대비 이 % 미만. 숫자를 말했을 때만."},

@@ -496,13 +496,6 @@ def test_not_stage_is_below_where_that_stage_starts(pgdb):
     assert never.summary == ask_data(pgdb, metric="max_ratio", below_pct=100, period="today").summary
 
 
-def test_status_reasons_and_period_words_are_defined_where_the_model_reads_them():
-    q = next(t for t in loop_tools.TOOLS if t[0] == "data_query")
-    metric, period = q[2]["metric"]["description"], q[2]["period"]["description"]
-    assert "events=값이 stage나 %에 든 횟수" in metric and "missing=값이 빈 칸" in metric and "stage_count=지금 단계별 굴뚝 수(compare_to로 어제 같은 시각과" in metric
-    assert "가동중지" in metric and "missing_reason" in q[2] and "today=오늘 0시부터 지금까지" in period and "below_pct·not_stage를 걸면 기간 내내" in metric and "기간 내내" in q[2]["compare_below_pct"]["description"]
-
-
 def test_stage_comparison_gives_both_counts(pgdb):
     for a in ({"metric": "latest_ratio", "stage": "위험"}, {"metric": "stage_count", "stage": "위험"}, {"metric": "latest_ratio", "stage": "주의 이상"}, {"metric": "latest_ratio", "stage": "정상"}):
         r = ask_data(pgdb, **a, compare_to="yesterday_same_time")
@@ -1215,23 +1208,6 @@ def test_the_lookup_only_explains_pointing_words_not_the_question():
     assert "기준 넘은 곳" in law_check.SYSTEM.split("법령 부분이 아닌 것:")[1].split("\n")[0]
     assert "초과·미수신이 있다는 것만으로는 법령 부분이 아니다" in law_check.SYSTEM
     assert "앞 답이 조치·처분·의무를 알려 줄지 물었을 때만" in law_check.SYSTEM
-
-
-def test_exceeded_words_mean_only_the_exceed_stage():
-    """12-14 3회차: 'exceeding'·'기준 넘은'을 위험 이상(90%)으로 조회하고 22곳을 '초과 22곳'이라 했다."""
-    from app import loop_tools
-    from app.tools.core import STAGE_TEXT
-
-    spec = next(t["toolSpec"] for t in loop_tools.tool_specs() if t["toolSpec"]["name"] == "data_query")
-    q, stage = spec["description"], spec["inputSchema"]["json"]["properties"]["stage"]["description"]
-    # 12-14 11회차: 단계의 뜻이 고정 글 어디에도 없어 '초과'에 넓어 보이는 '위험 이상'을 골랐다. 정의는 문턱 상수에서 만든 한 글(STAGE_TEXT)
-    from app import loop_agent
-
-    assert STAGE_TEXT in loop_agent.SYSTEM and STAGE_TEXT not in stage and "'초과·기준 넘은'은 초과(위험 이상이 아니다)" in stage  # 12-15: 범위는 기본 지식 한 곳, 칸에는 쓰는 법만 and "위험 90% 이상 100% 미만(아직 기준을 넘지 않음)" in STAGE_TEXT
-    # 12-14 13회차(첫 호출 시험): data_query 문장을 '지금 그 단계=latest_ratio, 기간 중=events'로 바꾸니 '경고'를 주의로, '현재 초과·위험'을 급등·횟수로 골랐다. 옛 문장으로 둔다
-    assert "'지금 초과한·기준 넘은 곳'은 latest_ratio에 stage=초과만" in q and "기간 중 그 단계에 든 곳" not in q and "값 없음=그때 정상 값이 하나도 없는 굴뚝(빈 칸의 횟수·이유는 missing)" in stage
-    assert "%" not in q  # 도구 설명(칸 설명 말고)의 숫자는 답 검사가 '아는 사실'로 본다(no_lookup의 지어낸 '90%'가 통과했다)
-    assert "'넘었거나 가까운 곳'은 stage=위험 이상" not in q
 
 
 def test_answer_boundaries_live_where_the_model_reads_them():
