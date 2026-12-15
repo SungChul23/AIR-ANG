@@ -3,10 +3,11 @@
     "card": "attention",
     "version": "2026-12-15.5",
     "args": {
-      "scope": "national",
+      "scope": "site_selected",
       "pollutant": "nox",
       "condition": "exceed",
-      "period": "today"
+      "period": "today",
+      "target": "S1"
     }
   },
   {
@@ -22,32 +23,35 @@
     "card": "reception",
     "version": "2026-12-15.5",
     "args": {
-      "scope": "national",
+      "scope": "site_selected",
       "pollutant": "nox",
       "period": "today",
-      "view": "missing"
+      "view": "missing",
+      "target": "S1"
     }
   },
   {
     "card": "rank",
     "version": "2026-12-15.5",
     "args": {
-      "scope": "national",
+      "scope": "site_selected",
       "pollutant": "nox",
       "period": "yesterday",
       "measure": "max",
       "direction": "high",
-      "top_n": 5
+      "top_n": 5,
+      "target": "S1"
     }
   },
   {
     "card": "forecast",
     "version": "2026-12-15.5",
     "args": {
-      "scope": "national",
+      "scope": "site_selected",
       "pollutant": "nox",
       "top_n": 10,
-      "entry": "ahead"
+      "entry": "ahead",
+      "target": "S1"
     }
   },
   {
@@ -88,9 +92,9 @@
       "compare_by": "period",
       "scope": "stack_selected",
       "pollutant": "nox",
-      "measure": "mean",
       "period_a": "yesterday",
       "period_b": "today",
+      "measure": "mean",
       "target": "S1:1"
     }
   },
@@ -160,7 +164,8 @@
     "version": "2026-12-15.5",
     "args": {
       "kind": "daily",
-      "scope": "national"
+      "scope": "stack_selected",
+      "target": "S1:1"
     }
   },
   {
@@ -168,9 +173,10 @@
     "version": "2026-12-15.5",
     "args": {
       "show": "count",
-      "scope": "national",
+      "scope": "stack_selected",
       "pollutant": "nox",
-      "period": "month"
+      "period": "month",
+      "target": "S1:1"
     }
   },
   {
