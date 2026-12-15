@@ -52,7 +52,7 @@ DIMS = {
     "hour_of_day": ("(lpad(extract(hour FROM m.measured_at)::int::text, 2, '0') || '시') COLLATE \"C\"", "시간대"),
     "day": ("to_char(m.measured_at, 'YYYY-MM-DD') COLLATE \"C\"", "날짜"),  # 날짜별('초과한 날이 며칠', 12-09)
 }
-METRIC_LABEL = {"ratio": "기준 대비(%)", "value": "측정값", "grade": "단계", "exceed": "초과", "empty": "빈 칸", "change": "변화(%p)", "stacks": "굴뚝 수"}
+METRIC_LABEL = {"ratio": "기준 대비(%)", "value": "농도", "grade": "단계", "exceed": "초과", "empty": "빈 칸", "change": "변화(%p)", "stacks": "굴뚝 수"}
 AGG_LABEL = {"latest": "지금", "mean": "평균", "max": "최고", "min": "최저", "median": "중앙값", "stddev": "표준편차", "peak_time": "가장 높던 시각",
              "series": "추이", "count": "수", "any": "있었던 굴뚝", "longest": "가장 오래", "rate": "비율", "new": "새로 넘음", "between": "기간 처음→끝", "streak": "계속 오른 칸"}
 
@@ -359,7 +359,7 @@ def _value_label(metric: str, agg: str, unit: str) -> tuple[str, str | None]:
     if metric == "ratio":
         return (f"기준 대비 {AGG_LABEL.get(agg, agg)}", "%") if agg != "peak_time" else ("가장 높던 시각", None)
     if metric == "value":
-        return (f"측정값 {AGG_LABEL.get(agg, agg)}", unit) if agg != "peak_time" else ("가장 높던 시각", None)
+        return (f"농도 {AGG_LABEL.get(agg, agg)}", unit)  # 값은 농도다: '측정값'이면 배출량을 물어도 어긋남이 안 보였다(12-15 R44) if agg != "peak_time" else ("가장 높던 시각", None)
     if metric == "exceed":
         return {"any": ("초과한 굴뚝 수", None), "count": ("초과 칸 수", "칸"), "longest": ("가장 오래 이어진 초과", "칸"), "new": ("새로 넘은 굴뚝·물질 수", None)}.get(agg, ("초과 칸 수", "칸"))
     if metric == "empty":

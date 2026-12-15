@@ -282,7 +282,9 @@ def missing(db: Db, scope: Scope, items: list[str], period: Period, as_of: datet
         return ToolResult("missing", "ok", title, cols, out, summary, meta, notices=[notice])
     x = out[0]
     how = {"times": "가장 자주", "total": "가장 많은 칸에서", "longest": "가장 오래"}[order]
-    summary["line"] = (f"{rate_line}{how} {'그랬던' if reason else '값이 빈'} 곳은 {x['place']}{' ' + x['item'] if 'item' in x else ''}로 {x['n_times']}번, {x['n_slots']}칸(기간의 {x['rate']:g}%), 가장 길게 {_hours(x['longest'])}입니다. "
+    # 묶은 곳은 합계임을 이름에 붙이고, 횟수는 이름과 떼어 쓴다(12-15 R03: '평택사업장로 75번'을 '75번 굴뚝'으로 옮겼다)
+    who = f"{x['place']} {x['item']}" if "item" in x else f"{x['place']}(굴뚝 {x['n_stacks']}곳 합계)"
+    summary["line"] = (f"{rate_line}{how} {'그랬던' if reason else '값이 빈'} 곳은 {who}입니다. 횟수 {x['n_times']}번, {x['n_slots']}칸(기간의 {x['rate']:g}%), 가장 길게 {_hours(x['longest'])}입니다. "
                        f"{word + '인 칸' if reason else word}이 있던 굴뚝은 {n_st}곳{'' if reason else ', 물질 하나라도 기간 내내 값이 없던 굴뚝은 ' + str(summary['n_silent_stacks']) + '곳'}입니다. "
                        f"상태별로 나누면 {each}입니다(한 굴뚝이 여러 상태에 들 수 있음). 자료를 보내지 않은 것은 미수신이고, 가동중지·점검·보수는 따로 봅니다.")
     return ToolResult("missing", "ok", title, cols, out, summary, meta, notices=[notice])

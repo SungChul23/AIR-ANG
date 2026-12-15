@@ -514,7 +514,17 @@ def test_prediction_rows_carry_no_measured_stage_and_say_shared_values_once():
 def test_counts_by_place_have_no_first_five(pgdb):
     """12-15: 장소별 수 표에 굴뚝 목록용 '앞 5곳 밖' 수가 붙었다."""
     r = ask_data(pgdb, metric="stage_count", by="sido")
-    assert "조건에 맞는데 앞 5곳 밖인 굴뚝 수" not in json.loads(loop_agent._for_model(r, "")).get("counts", {})
+    assert not any("곳 밖" in k for k in json.loads(loop_agent._for_model(r, "")).get("counts", {}))
+
+
+def test_grouped_missing_says_it_is_a_total_and_counts_only_shown_stacks(pgdb):
+    """12-15 R03: '평택사업장로 75번, 6010칸'을 '75번 굴뚝'으로 옮겼다. 사업장 행에 굴뚝 목록용 '앞 5곳 밖'(838-5)도 붙었다."""
+    site = ask_data(pgdb, metric="missing", period="week", by="site", limit=1)
+    body = json.loads(loop_agent._for_model(site, site.summary["line"]))
+    assert "곳 합계)입니다. 횟수" in body["answer"] and not any("곳 밖" in k for k in body.get("counts", {}))
+    one_ = ask_data(pgdb, metric="missing", period="week", limit=1)
+    keys = [k for k in json.loads(loop_agent._for_model(one_, "")).get("counts", {}) if "곳 밖" in k]
+    assert keys in ([], ["조건에 맞는데 앞 1곳 밖인 굴뚝 수"])  # 1행만 보였으면 1곳을 뺀다
 
 
 def test_stacks_outside_the_condition_are_counted_apart(pgdb):
@@ -988,7 +998,7 @@ def test_peak_of_a_flow_comes_with_its_time(pgdb):
 def test_rest_of_a_long_list_is_counted_by_code():
     from app.tools.core import ToolResult
 
-    body = loop_agent._for_model(ToolResult("data", "ok", "초과 굴뚝", [], [{"g0": "가나 굴뚝 1"}], {"n_hit_stacks": 18}), "")
+    body = loop_agent._for_model(ToolResult("data", "ok", "초과 굴뚝", [], [{"g0": f"가나 굴뚝 {i}", "stack_key": f"s{i}"} for i in range(5)], {"n_hit_stacks": 18}), "")
     assert loop_agent.unsupported("외 13곳", body) == [] and loop_agent.unsupported("외 12곳", body) == ["12"]
 
 
