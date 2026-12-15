@@ -8,6 +8,8 @@
   고정: 그 지역의 지금 위험 이상(기준 90% 이상) 굴뚝. '가까운 곳'은 위험(90%) 이상이다(12-08 결정).
 - status-top-risk-cause: '○○ 굴뚝에 왜 경고가 떴는지 원인' → AI 예측 근거만 보고 실측값을 보지 않았다.
   고정: 그 굴뚝의 지금 값 + 최근 3시간 추이 + AI 예측 근거.
+- law-tms-inspection: 'TMS 정도검사 주기와 방법' → 안내(service_guide tms)를 먼저 불러 묻지 않은 TMS 소개가 답 앞에 붙었다(12-15).
+  고정: 법령 검색 하나(정도검사). 대상이 없는 질문이라 번호만 오면 된다.
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ def _cause(p: dict[str, Any]) -> list[tuple[str, dict[str, Any]]] | None:
 FIXED = {
     "status-hot-region": lambda p: [("data_query", q)] if (q := _region(p)) else None,
     "status-top-risk-cause": _cause,
+    "law-tms-inspection": lambda _p: [("doc_search_law", {"question": "굴뚝 자동측정기기(TMS) 정도검사 주기와 방법", "situation": ["inspection"]})],
 }
 
 

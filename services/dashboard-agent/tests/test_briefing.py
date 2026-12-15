@@ -20,6 +20,8 @@ def test_only_known_questions_with_a_target_are_fixed():
     assert briefing.calls({"id": "status-hot-region"}) is None  # 대상이 없으면 평소대로
     assert briefing.calls({"id": "status-top-risk-cause", "target": "가" * 81}) is None
     assert briefing.calls({"id": "status-near-90"}) is None and briefing.calls(None) is None and briefing.calls("x") is None
+    assert briefing.calls({"id": "law-tms-inspection"}) == [  # 12-15: 대상 없는 질문은 번호만으로
+        ("doc_search_law", {"question": "굴뚝 자동측정기기(TMS) 정도검사 주기와 방법", "situation": ["inspection"]})]
 
 
 def _ask(pgdb, bd, msg, ref, monkeypatch):
