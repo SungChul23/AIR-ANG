@@ -1,6 +1,6 @@
 {
   "$comment": "카드 카탈로그(유일한 원본). 화면(web-v2 agent/cards/cards.json은 이 파일의 복사본)·서버 검증(app/tools/catalog.py)·문서(scripts/gen_card_doc.py)가 모두 이 파일만 읽는다. 고친 뒤에는 version을 올리고 scripts/sync_catalog.sh로 화면에 복사한다.",
-  "version": "2026-12-14.4",
+  "version": "2026-12-15.1",
 
   "slots": {
     "scope": {
@@ -172,7 +172,7 @@
       ]
     },
     {
-      "id": "forecast", "category": "check", "title": "곧 넘을 곳(예측)", "job": "AI 판정의 단계·60분 안 진입 확률이 높은 굴뚝(spec 324)",
+      "id": "forecast", "category": "check", "title": "곧 넘을 곳(예측)", "job": "AI 판정의 단계·60분 안 진입 확률이 높은 굴뚝",
       "note": "단계는 규칙 파일이 정하고, 진입 확률은 모델 추정(참고)입니다.",
       "output": "table", "readiness": "ready", "engine": "db", "tool": "forecast",
       "slots": [
@@ -268,7 +268,7 @@
       ]
     },
     {
-      "id": "decision", "category": "stack", "title": "AI 판정 상태", "job": "지금 AI 판정 단계·판정 이유·60분 안 진입 확률(spec 324)",
+      "id": "decision", "category": "stack", "title": "AI 판정 상태", "job": "지금 AI 판정 단계·판정 이유·60분 안 진입 확률",
       "note": "단계는 규칙 파일이 정하고, 진입 확률은 모델 추정(참고)입니다.",
       "output": "table", "readiness": "ready", "engine": "db", "tool": "decision_status",
       "slots": [
@@ -278,7 +278,7 @@
       ]
     },
     {
-      "id": "alert_cause", "category": "stack", "title": "경고 원인", "job": "판정 이유(규칙)와 모델이 본 근거 후보 상위 3개(spec 324)",
+      "id": "alert_cause", "category": "stack", "title": "경고 원인", "job": "판정 이유(규칙)와 모델이 본 근거 후보 상위 3개",
       "note": "근거는 원인 확정이 아니라 모델이 본 근거 후보입니다.",
       "output": "verdict", "readiness": "ready", "engine": "db", "tool": "decision_status",
       "slots": [
@@ -293,7 +293,7 @@
 
     {
       "id": "gaps", "category": "data", "title": "빈 구간", "job": "값이 없거나 상태 코드(점검·교정·미수신 등)가 붙은 30분 칸을 이어 묶어 보여 줌",
-      "note": "이유 칸은 측정기가 보낸 상태 코드 그대로입니다. 통신 장애와 수집 지연은 구분하지 못합니다(B 수집 기록이 오면 '수집 상태' 카드로 봅니다).",
+      "note": "이유 칸은 측정기가 보낸 상태 코드 그대로입니다. 통신 장애와 수집 지연은 구분하지 못합니다.",
       "output": "table", "readiness": "ready", "engine": "db", "tool": "gaps",
       "slots": [
         { "slot": "scope", "required": true, "only": ["stack_selected", "stack_named"], "default": "stack_selected" },
