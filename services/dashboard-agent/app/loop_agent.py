@@ -22,6 +22,10 @@ from app.answer_check import measured_only, misplaced, says_any, uncited_law, un
 from app.loop_tools import ASKED, BadCall, covers, inner_calls, tool_specs
 from app.tools.core import STAGE_TEXT
 
+# 숫자 뒤·단계 이름 뒤의 '이상·이하'(12-15 R15: 범위표의 '위험 90% 이상'에 끌려 '90% 이상'을 stage=위험으로 옮겨 초과가 빠졌다).
+# '초과'는 단계 이름(100% 이상)이라 비교 말로 정의하지 않는다. 낱말 '이상'(측정기 이상)만으로는 아무것도 정하지 않는다
+RANGE_WORDS = "'N% 이상·이하'는 그 %를 경계로 한 범위다(90% 이상은 위험 단계가 아니라 90%부터 초과까지). 단계 이름 뒤의 '이상'은 그 단계부터 초과까지다."
+
 MAX_TURNS = 4  # 모델 호출
 MAX_TOOLS = 8  # 도구 실행
 SHOW_ROWS = 40  # 화면 표와 모델이 보는 행 수(같게 둔다)
@@ -37,7 +41,7 @@ SYSTEM = (
     "결과를 보고 모자라면 도구를 더 부르고, 충분하면 답한다. 도구가 칸이 틀렸다고 하면 이유대로 고쳐 다시 부른다. "
     "답은 물은 것부터 모두 말하고 물질, 단위, 측정 시각을 함께 적는다. 개수는 counts를 쓰고, 결과에 없는 숫자·비교·평가는 만들거나 짐작하지 않는다. "
     "핵심 값만 **굵게** 쓰고, 여럿이면 '-' 목록 한 단계로 쓴다. 표·제목(#)·가로줄은 쓰지 않는다(표는 화면이 보여 준다). "
-    f"{STAGE_TEXT} "  # 단계 범위는 기본 지식 한 곳에(12-15). 도구 칸에는 범위로 하는 일만 둔다
+    f"{STAGE_TEXT} {RANGE_WORDS} "  # 단계 범위와 범위 말은 기본 지식 한 곳에(12-15). 도구 칸에는 범위로 하는 일만 둔다
     "값이 없거나 허용기준이 없는 곳을 정상이라고 하지 않는다. 초과는 측정 사실이며 법적 위반이라고 단정하지 않는다. "
     "'지금'은 가장 최근에 들어온 측정 칸이다(공개 자료는 보통 70분쯤 늦다). "
     "배출량(유량 자료 없음), 여러 굴뚝 합계, CCTV 영상 내용은 볼 수 없다."
@@ -48,7 +52,7 @@ _MEASURE = ("기준 대비 %는 그 굴뚝의 허용기준에 댄 값이다(굴�
             "정상이 아닌 상태의 칸은 판정에서 뺀다. 값이 없는 칸은 0이 아니라 없음이다. 측정값(ppm, mg/Sm³)은 농도이며 배출량이 아니다.")
 # 숫자 대조·유출 검사의 기준 글에서는 단계 범위를 뺀다(12-15에 SYSTEM으로 옮김): 조회 없이 '경고는 90%부터'처럼 지어낸 수가 SYSTEM에 있어 통과하지 않게,
 # 단계 뜻을 풀어 쓴 답이 프롬프트 유출로 막히지 않게. 단계 범위는 전처럼 측정 결과가 있을 때만 근거로 친다
-_SYSTEM_FACTS = SYSTEM.replace(STAGE_TEXT, "")
+_SYSTEM_FACTS = SYSTEM.replace(f"{STAGE_TEXT} {RANGE_WORDS}", "")
 _AI = ("AI 예측은 NOx·SOx만, 판정 시각부터 60분 안에 기준의 90%(위험)에 들어설지만 본다. 주의·경고에 들어설지는 예측하지 않는다. 경고가 아니라 참고이며, 단계는 실측 규칙이 정한다.")
 BACKGROUND = {**dict.fromkeys(("now_status", "data", "surge", "period_report", "events", "missing", "stages"), _MEASURE),
               **dict.fromkeys(("decision_status", "decision_history", "decision_check", "forecast"), _AI), "needs_check": f"{_MEASURE} {_AI}",

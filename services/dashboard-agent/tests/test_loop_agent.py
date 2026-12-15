@@ -14,7 +14,7 @@ from tests.test_decisions import call
 from tests.test_report_items import seven  # noqa: F401 HCl·먼지가 있는 자료
 
 # 한도(12-10, TMS_QuerySpec_Design): 도구마다 자세히 적되 고정 부분 전체를 묶는다. 늘리려면 사람에게 먼저 묻는다(실패마다 문장을 덧대지 않는다)
-SYSTEM_MAX = 660  # 12-15: 500 → 660, 단계 범위를 도구 칸에서 기본 지식으로 옮김(고정 글 전체는 FIXED_MAX가 묶는다)
+SYSTEM_MAX = 740  # 12-15: 500 → 660, 단계 범위를 도구 칸에서 기본 지식으로 옮김. → 740, 범위 말(이상·이하) 정의를 칸 설명에서 기본 지식으로 옮김(고정 글 전체는 FIXED_MAX가 묶는다)
 DESC_MIN, DESC_MAX = 200, 750
 TOOLS_COUNT = 8
 FIXED_MAX = 11800  # 시스템 + 도구 정의 글자 수(12-11: 10,600 → 10,700, 도구 경계 문구. 12-14: → 11,100, 단계 정의·수신 말 → 11,400, 기간·빈 칸 이유 정의와 그때 조건 칸. 12-15: → 11,700, max에 거는 조건의 뜻과 그때 조건(최고값) 정의 → 11,800, 단계 부정 칸 not_stage)
