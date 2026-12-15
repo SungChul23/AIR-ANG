@@ -271,7 +271,7 @@ def lag_note(results: Any, now: datetime) -> str:
         return ""
     hours = int((now - as_of).total_seconds() // 3600)
     return (f"자료 지연: 가장 최근 자료가 {as_of:%m-%d %H:%M} 측정분으로 지금({now:%H:%M})보다 {hours}시간 넘게 늦습니다. "
-            "공개 자료(CleanSYS)가 늦게 들어오거나 보내지 않은 것일 수 있어, '지금' 값은 그 시각 기준입니다.")
+            "공개 자료(CleanSYS)가 늦게 들어왔거나 보내지 않았거나, 우리 수집이 늦어진 것일 수 있어, '지금' 값은 그 시각 기준입니다.")  # 12-15 팀 리뷰: 원인을 CleanSYS 하나로 몰지 않는다
 
 
 def _last_target(inp: Any, db: Any) -> tuple[str, str] | None:
