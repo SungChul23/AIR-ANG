@@ -1,6 +1,6 @@
 {
   "$comment": "카드 카탈로그(유일한 원본). 화면(web-v2 agent/cards/cards.json은 이 파일의 복사본)·서버 검증(app/tools/catalog.py)·문서(scripts/gen_card_doc.py)가 모두 이 파일만 읽는다. 고친 뒤에는 version을 올리고 scripts/sync_catalog.sh로 화면에 복사한다.",
-  "version": "2026-12-15.2",
+  "version": "2026-12-15.3",
 
   "slots": {
     "scope": {
@@ -304,16 +304,6 @@
       ]
     },
     {
-      "id": "excluded", "category": "data", "title": "제외된 값", "job": "점검·교정·보수로 계산에서 빠진 값",
-      "output": "table", "readiness": "ready", "engine": "db", "tool": "excluded",
-      "slots": [
-        { "slot": "scope", "required": true, "only": ["stack_selected", "stack_named", "site_selected", "site_named"], "default": "stack_selected" },
-        { "slot": "name", "required": true, "visibleWhen": { "scope": ["stack_named", "site_named"] } },
-        { "slot": "pollutant", "required": true, "default": "nox" },
-        { "slot": "period", "required": true, "only": ["yesterday", "today", "h24", "h72"], "default": "yesterday" }
-      ]
-    },
-    {
       "id": "device_suspect", "category": "data", "title": "측정기 이상 의심", "job": "값이 한 값에 고정되거나, 0이 이어지거나, 상태 코드가 늘었는지",
       "note": "의심 신호일 뿐 고장 판정이 아닙니다.",
       "output": "verdict", "readiness": "ready", "engine": "db", "tool": "device_suspect",
@@ -322,15 +312,6 @@
         { "slot": "name", "required": true, "visibleWhen": { "scope": ["stack_named"] } },
         { "slot": "pollutant", "required": true, "default": "nox" },
         { "slot": "period", "required": true, "only": ["h24", "h72", "today", "yesterday"], "default": "h24" }
-      ]
-    },
-    {
-      "id": "last_ok", "category": "data", "title": "마지막 정상 수신", "job": "이 굴뚝이 마지막으로 정상 값을 보낸 시각",
-      "output": "value", "readiness": "ready", "engine": "db", "tool": "last_ok",
-      "slots": [
-        { "slot": "scope", "required": true, "only": ["stack_selected", "stack_named"], "default": "stack_selected" },
-        { "slot": "name", "required": true, "visibleWhen": { "scope": ["stack_named"] } },
-        { "slot": "pollutant", "required": true, "default": "nox" }
       ]
     },
 
@@ -369,17 +350,6 @@
       "rules": [
         { "if": { "show": ["duration"] }, "require": { "scope": ["stack_selected", "stack_named"] }, "message": "지속 시간은 굴뚝 하나를 정해야 합니다." },
         { "if": { "show": ["duration"] }, "require": { "period": ["yesterday", "today", "h72", "month"] }, "message": "지속 시간은 어제·오늘·최근 3일·이번 달만 볼 수 있습니다." }
-      ]
-    },
-    {
-      "id": "complaint", "category": "record", "title": "사업장 자료 한 장", "job": "사업장 굴뚝별 최고값·기준 대비·빠진 칸·마지막 정상 수신(민원·문의 확인용)",
-      "output": "doc", "readiness": "ready", "engine": "db", "tool": "complaint",
-      "slots": [
-        { "slot": "scope", "required": true, "only": ["site_selected", "site_named"], "default": "site_selected" },
-        { "slot": "name", "required": true, "visibleWhen": { "scope": ["site_named"] } },
-        { "slot": "pollutant", "required": true, "default": "nox" },
-        { "slot": "period", "required": true, "only": ["yesterday", "today", "h24", "date"], "default": "yesterday" },
-        { "slot": "date", "required": true, "visibleWhen": { "period": ["date"] } }
       ]
     },
 
@@ -460,7 +430,6 @@
       { "id": "p_margin", "title": "기준까지 여유", "hint": "이 굴뚝 · 지금", "card": "value", "args": { "scope": "stack_selected", "pollutant": "nox", "measure": "margin", "period": "latest" }, "when": { "picked": true, "state": "high" } },
       { "id": "p_exceed_month", "title": "이번 달 초과 이력", "hint": "이 굴뚝 · 횟수", "card": "exceed", "args": { "show": "count", "scope": "stack_selected", "pollutant": "nox", "period": "month" }, "when": { "picked": true, "state": "high" } },
 
-      { "id": "p_last_ok", "title": "언제부터 끊겼나", "hint": "이 굴뚝 · 마지막 정상 수신", "card": "last_ok", "args": { "scope": "stack_selected", "pollutant": "nox" }, "when": { "picked": true, "state": "missing" } },
       { "id": "p_gaps", "title": "빈 구간", "hint": "이 굴뚝 · 최근 24시간", "card": "gaps", "args": { "scope": "stack_selected", "pollutant": "nox", "period": "h24" }, "when": { "picked": true, "state": "missing" } },
       { "id": "p_device", "title": "측정기 이상 의심", "hint": "이 굴뚝 · 최근 24시간", "card": "device_suspect", "args": { "scope": "stack_selected", "pollutant": "nox", "period": "h24" }, "when": { "picked": true, "state": "missing" } },
 
@@ -475,7 +444,7 @@
   "drawer": {
     "$comment": "상세 서랍의 카드 1장(카드노출_추천방향 3장): 고른 굴뚝의 상태별. normal은 추이 카드(2026-12-08 A: 굴뚝을 바꿔도 카드 자리가 늘 있게). pollutant는 화면이 그 굴뚝에서 기준 대비가 높은 물질로 바꾼다. 서랍 카드는 채팅 첫 화면 후보에서 뺀다.",
     "high": { "id": "d_trend", "title": "언제부터 올랐나", "hint": "최근 24시간 추이", "card": "trend", "args": { "scope": "stack_selected", "pollutant": "nox", "period": "h24", "grain": "hour" } },
-    "missing": { "id": "d_last_ok", "title": "언제부터 끊겼나", "hint": "마지막 정상 수신", "card": "last_ok", "args": { "scope": "stack_selected", "pollutant": "nox" } },
+    "missing": { "id": "d_gaps", "title": "언제부터 끊겼나", "hint": "최근 24시간 빈 구간", "card": "gaps", "args": { "scope": "stack_selected", "pollutant": "nox", "period": "h24" } },
     "normal": { "id": "d_trend_normal", "title": "최근 어떻게 변했나", "hint": "최근 24시간 추이", "card": "trend", "args": { "scope": "stack_selected", "pollutant": "nox", "period": "h24", "grain": "hour" } }
   },
 
@@ -530,10 +499,6 @@
     ],
     "gaps": [
       { "if": { "summary.n_runs": "gt:0" }, "card": "device_suspect", "args": { "period": "h24" }, "keep": ["scope", "name", "target", "pollutant"], "target": "same", "title": "{subject} 측정기 이상 의심", "reason": "측정기 문제일 수 있는지" }
-    ],
-    "last_ok": [
-      { "if": { "summary.minutes_ago": "gte:60" }, "card": "gaps", "args": { "period": "today" }, "keep": ["scope", "name", "target", "pollutant"], "target": "same", "title": "{subject} 오늘 빈 구간과 원인", "reason": "마지막 정상 수신 뒤로 비어 있습니다. 왜 비었는지" },
-      { "if": { "summary.at": "null" }, "card": "gaps", "args": { "period": "h72" }, "keep": ["scope", "name", "target", "pollutant"], "target": "same", "title": "{subject} 3일 빈 구간과 원인", "reason": "정상 값이 없습니다. 왜 비었는지" }
     ],
     "site": [
       { "if": { "rows": "gte:1", "arg.show": "eq:stacks" }, "card": "stack_summary", "args": {}, "keep": ["pollutant"], "target": "rowMax", "rowMax": "max_ratio_pct", "title": "{subject} 한 장 요약", "reason": "이 사업장에서 기준 대비가 가장 높은 굴뚝" }

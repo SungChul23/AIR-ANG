@@ -2033,7 +2033,7 @@
  },
  {
   "toolSpec": {
-   "description": "사용자에게 폼으로 직접 고르게 한다. 대상·기간 등 꼭 필요한 값을 알 수 없거나, 화면 선택과 직전 대화의 대상이 달라 '그 굴뚝'이 어느 쪽인지 정할 수 없을 때. 값을 짐작해 채우지 않는다. 또 위 도구로는 없지만 카드로 되는 기능을 물으면 '준비 중'이라고 하지 말고 그 카드의 폼을 연다(card=카드 id, known=말한 값). compare는 굴뚝 하나의 두 기간 또는 굴뚝 두 개를 맞대는 비교이고, 한 사업장의 굴뚝 전체를 나란히 보는 '굴뚝들 비교'는 site_view다. 카드 전용: overnight(밤사이 바뀐 곳: 새로 초과) · compare(비교: 어제 vs 오늘) · region_compare(같은 지역 안 위치: 지역 안에서 이 사업장이 어디쯤인지) · excluded(제외된 값: 점검) · device_suspect(측정기 이상 의심: 값이 한 값에 고정되거나) · report(운영 요약 보고: 일일) · exceed(초과 이력: 기간 안에 몇 번 넘었나) · complaint(사업장 자료 한 장: 사업장 굴뚝별 최고값)",
+   "description": "사용자에게 폼으로 직접 고르게 한다. 대상·기간 등 꼭 필요한 값을 알 수 없거나, 화면 선택과 직전 대화의 대상이 달라 '그 굴뚝'이 어느 쪽인지 정할 수 없을 때. 값을 짐작해 채우지 않는다. 또 위 도구로는 없지만 카드로 되는 기능을 물으면 '준비 중'이라고 하지 말고 그 카드의 폼을 연다(card=카드 id, known=말한 값). compare는 굴뚝 하나의 두 기간 또는 굴뚝 두 개를 맞대는 비교이고, 한 사업장의 굴뚝 전체를 나란히 보는 '굴뚝들 비교'는 site_view다. 카드 전용: overnight(밤사이 바뀐 곳: 새로 초과) · compare(비교: 어제 vs 오늘) · region_compare(같은 지역 안 위치: 지역 안에서 이 사업장이 어디쯤인지) · device_suspect(측정기 이상 의심: 값이 한 값에 고정되거나) · report(운영 요약 보고: 일일) · exceed(초과 이력: 기간 안에 몇 번 넘었나)",
    "inputSchema": {
     "json": {
      "additionalProperties": false,
@@ -2043,12 +2043,10 @@
        "enum": [
         "attention",
         "compare",
-        "complaint",
         "decision_status",
         "device_suspect",
         "empty_cells",
         "exceed",
-        "excluded",
         "find",
         "forecast",
         "gaps",

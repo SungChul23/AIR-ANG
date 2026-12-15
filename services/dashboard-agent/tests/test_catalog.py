@@ -175,7 +175,7 @@ def test_llm_tool_list_unchanged():
     assert now == before, "모델 도구 목록이 바뀌었다: 도구 선택 평가를 다시 하고 스냅숏을 갱신한다"
 
 
-@pytest.mark.parametrize("tool", sorted(set(DEFAULTS) - {"hour_pattern", "empty_cells", "limit_status", "surge"}))  # 에이전트 전용(카드 없음)
+@pytest.mark.parametrize("tool", sorted(set(DEFAULTS) - {"hour_pattern", "empty_cells", "limit_status", "surge", "last_ok"}))  # 에이전트 전용(카드 없음, last_ok는 12-15에 카드를 뺐다)
 def test_llm_defaults_match_card_defaults(tool):
     """모델이 비운 칸의 기본값 = 그 도구를 부르는 카드의 기본값(범위는 제외: 카드는 '선택한 …'이 기본)."""
     paths = C.cards_for_tool("gaps" if tool == "why_empty" else tool)
@@ -281,7 +281,7 @@ def test_request_form_can_open_every_card_only_feature():
     spec = next(t["toolSpec"] for t in build_tools() if t["toolSpec"]["name"] == "request_form")
     enum = set(spec["inputSchema"]["json"]["properties"]["card"]["enum"])
     only = {c["id"] for c in C.form_only_cards(CAT, set(HANDLERS))}
-    assert {"compare", "overnight", "exceed", "report", "complaint"} <= only <= enum and "signal" not in enum  # 신호등은 12-14에 카드를 뺐다
+    assert {"compare", "overnight", "exceed", "report"} <= only <= enum and not {"signal", "complaint"} & enum  # 신호등은 12-14, 사업장 자료 한 장은 12-15에 카드를 뺐다
     assert all(i in spec["description"] for i in only)  # 모델이 어떤 기능인지 알 수 있게 설명에 id·제목이 있다
 
 

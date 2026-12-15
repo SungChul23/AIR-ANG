@@ -170,8 +170,6 @@ def test_missing_list_for_now_falls_back_to_todays_gaps():
         # 추이에서 넘은 적이 있으면 초과 이력, 기준 가까이면 기준까지 여유
         ({"card": "trend", "args": {"scope": "stack_selected", "target": "S1:1", "period": "yesterday"}}, "exceed", {"show": "count"}, "가나에너지(주) 굴뚝 1 이번 달 초과 이력"),
         ({"card": "trend", "args": {"scope": "stack_selected", "target": "S1:2", "period": "h24"}}, "value", {"measure": "margin"}, "가나에너지(주) 굴뚝 2 지금 기준까지 여유"),
-        # 정상 값이 한 번도 없는 굴뚝의 마지막 정상 수신 → 3일 빈 구간
-        ({"card": "last_ok", "args": {"scope": "stack_selected", "target": "S4:1"}}, "gaps", {"period": "h72"}, "사아정유 굴뚝 1 3일 빈 구간과 원인"),
         # 사업장 굴뚝 전체 → 기준 대비가 가장 높은 굴뚝(목록은 굴뚝 번호순이라 첫 행이 아니다)
         ({"card": "site", "args": {"scope": "site_selected", "target": "S1", "show": "stacks", "period": "yesterday", "measure": "mean"}}, "stack_summary", {"target": "S1:1"}, "가나에너지(주) 굴뚝 1 한 장 요약"),
     ],

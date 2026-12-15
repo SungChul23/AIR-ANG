@@ -29,7 +29,7 @@ def test_messages_use_the_right_particle_and_short_echo(pgdb):
 
 
 def test_site_card_with_a_stack_id_uses_its_site_instead_of_crashing(pgdb):
-    for c in ("site", "region_compare", "complaint"):
+    for c in ("site", "region_compare"):
         r, _ = card(pgdb, c, {"scope": "site_selected", "target": "S1:1"})
         assert r.status in ("ok", "empty"), (c, r.status, r.notices)
 

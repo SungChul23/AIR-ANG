@@ -124,16 +124,6 @@
     }
   },
   {
-    "card": "complaint",
-    "readiness": "ready",
-    "args": {
-      "scope": "site_selected",
-      "pollutant": "nox",
-      "period": "yesterday",
-      "target": "S1"
-    }
-  },
-  {
     "card": "exceed_duration",
     "readiness": "ready",
     "args": {
@@ -172,16 +162,6 @@
     }
   },
   {
-    "card": "excluded",
-    "readiness": "ready",
-    "args": {
-      "scope": "stack_selected",
-      "pollutant": "nox",
-      "period": "yesterday",
-      "target": "S1:1"
-    }
-  },
-  {
     "card": "reception",
     "readiness": "ready",
     "args": {
@@ -207,15 +187,6 @@
       "scope": "stack_selected",
       "pollutant": "nox",
       "period": "yesterday",
-      "target": "S1:1"
-    }
-  },
-  {
-    "card": "last_ok",
-    "readiness": "ready",
-    "args": {
-      "scope": "stack_selected",
-      "pollutant": "nox",
       "target": "S1:1"
     }
   },
