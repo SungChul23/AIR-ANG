@@ -248,6 +248,8 @@ def must_say(d: dict[str, Any]) -> list[str]:
                    "이 목록은 앞선 몇 곳뿐이다. 목록에 없는 굴뚝은 예측이 없는 것이 아니라 조회하지 않은 것이다. 한 곳의 예측은 target으로 조회한다")
         if s.get("entry") and int(s["n_ai_warn"]) > sum(r.get("group") != "곧 초과 예측" for r in rows):
             out.append(f"위험 진입을 예측한 굴뚝은 모두 {s['n_ai_warn']}곳이고, 표에는 점수가 높은 {sum(r.get('group') != '곧 초과 예측' for r in rows)}곳을 보인다")
+        if s.get("entry") and any(r.get("group") == "곧 초과 예측" for r in rows):  # 12-15 팀 리뷰: 화면 문구와 같게, 답에도 참고값임을 밝힌다
+            out.append("곧 초과 예측의 60분 뒤 비율은 AI 회귀 모델이 예상한 참고값이며 단계 판정에는 쓰지 않는다. 곧 초과 예측을 말할 때 이 말을 함께 쓴다")
     return out
 
 
