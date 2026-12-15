@@ -1,6 +1,6 @@
 {
   "$comment": "카드 카탈로그(유일한 원본). 화면(web-v2 agent/cards/cards.json은 이 파일의 복사본)·서버 검증(app/tools/catalog.py)·문서(scripts/gen_card_doc.py)가 모두 이 파일만 읽는다. 고친 뒤에는 version을 올리고 scripts/sync_catalog.sh로 화면에 복사한다.",
-  "version": "2026-12-15.1",
+  "version": "2026-12-15.2",
 
   "slots": {
     "scope": {
@@ -172,8 +172,8 @@
       ]
     },
     {
-      "id": "forecast", "category": "check", "title": "곧 넘을 곳(예측)", "job": "AI 판정의 단계·60분 안 진입 확률이 높은 굴뚝",
-      "note": "단계는 규칙 파일이 정하고, 진입 확률은 모델 추정(참고)입니다.",
+      "id": "forecast", "category": "check", "title": "AI 판정 목록", "job": "범위 안 굴뚝의 AI 판정 단계와 60분 안 위험 진입 점수(단계 높은 순)",
+      "note": "단계는 규칙 파일이 정하고, 진입 점수는 모델 참고값입니다(확률로 단정하지 않음).",
       "output": "table", "readiness": "ready", "engine": "db", "tool": "forecast",
       "slots": [
         { "slot": "scope", "required": true, "only": ["national", "region", "favorites", "site_selected", "site_named"], "default": "national" },
@@ -268,8 +268,8 @@
       ]
     },
     {
-      "id": "decision", "category": "stack", "title": "AI 판정 상태", "job": "지금 AI 판정 단계·판정 이유·60분 안 진입 확률",
-      "note": "단계는 규칙 파일이 정하고, 진입 확률은 모델 추정(참고)입니다.",
+      "id": "decision", "category": "stack", "title": "AI 판정 상태", "job": "지금 AI 판정 단계·판정 이유·60분 안 위험 진입 점수",
+      "note": "단계는 규칙 파일이 정하고, 진입 점수는 모델 참고값입니다(확률로 단정하지 않음).",
       "output": "table", "readiness": "ready", "engine": "db", "tool": "decision_status",
       "slots": [
         { "slot": "scope", "required": true, "only": ["stack_selected", "stack_named", "site_selected", "site_named"], "default": "stack_selected" },
@@ -278,7 +278,7 @@
       ]
     },
     {
-      "id": "alert_cause", "category": "stack", "title": "경고 원인", "job": "판정 이유(규칙)와 모델이 본 근거 후보 상위 3개",
+      "id": "alert_cause", "category": "stack", "title": "AI 판정 근거", "job": "판정 이유(규칙)와 모델이 본 근거 후보 상위 3개",
       "note": "근거는 원인 확정이 아니라 모델이 본 근거 후보입니다.",
       "output": "verdict", "readiness": "ready", "engine": "db", "tool": "decision_status",
       "slots": [
@@ -372,7 +372,7 @@
       ]
     },
     {
-      "id": "complaint", "category": "record", "title": "민원 대응 한 장", "job": "그날의 값·기준·자료 상태·자료 기준 시각을 한 장으로",
+      "id": "complaint", "category": "record", "title": "사업장 자료 한 장", "job": "사업장 굴뚝별 최고값·기준 대비·빠진 칸·마지막 정상 수신(민원·문의 확인용)",
       "output": "doc", "readiness": "ready", "engine": "db", "tool": "complaint",
       "slots": [
         { "slot": "scope", "required": true, "only": ["site_selected", "site_named"], "default": "site_selected" },
@@ -483,7 +483,7 @@
     "$comment": "꼬리물기(카드노출_추천방향 4장): 카드 결과 → 다음 카드 1장. 서버(catalog.pick_next)가 위에서부터 처음 맞는 규칙 하나를 쓴다. if: rows(결과 행 수)·arg.칸(이번 카드의 칸 값)·summary.경로·rows.0.칸 에 대한 조건(gte:N, gt:N, eq:값, in:a|b, null, notnull). target: row0(첫 행의 굴뚝) | rowWhere(조건에 맞는 첫 행) | rowMax(rowMax 칸 값이 가장 큰 행) | rowFields(첫 행의 칸 값을 rowArgs로 다음 카드의 칸에, 굴뚝은 고르지 않음) | same(이번 계획의 대상 그대로). 조건 lt:N·lte:N도 쓴다. 제목의 {period}는 다음 카드의 기간을 말로(어제·오늘·24시간…), {region}은 다음 카드의 지역. 보는 사람 기준: 전국(범위 national)에서 여러 곳이면 가장 심한 곳의 지역으로 좁히고, 지역·사업장·즐겨찾기·굴뚝 범위는 굴뚝 단위로 바로 내려간다. 기간을 물려주는 규칙 뒤에는 기간이 맞지 않을 때(예: 지금)를 받는 24시간·오늘 규칙을 둔다. keep: 이번 카드에서 물려줄 칸. 이미 실행한 계획(seen)과 같으면 다음 규칙으로 넘어간다. 만든 계획은 prepare로 다시 검사한 것만 보낸다.",
     "decision": [
       { "if": { "rows.0.stage": "eq:판단 보류" }, "card": "gaps", "args": { "period": "today" }, "keep": ["pollutant"], "target": "row0", "title": "{subject} 오늘 빈 구간과 원인", "reason": "판단 보류는 측정 상태 이상·이력 부족 때문입니다. 왜 비었는지" },
-      { "if": { "rows.0.stage": "in:주의|경고|위험|초과" }, "card": "alert_cause", "keep": ["pollutant"], "target": "row0", "title": "{subject} 경고 원인", "reason": "판정 이유와 모델이 본 근거 후보" },
+      { "if": { "rows.0.stage": "in:주의|경고|위험|초과" }, "card": "alert_cause", "keep": ["pollutant"], "target": "row0", "title": "{subject} AI 판정 근거", "reason": "판정 이유와 모델이 본 근거 후보" },
       { "if": { "rows": "gte:1" }, "card": "trend", "args": { "period": "h24", "grain": "hour" }, "keep": ["pollutant"], "target": "row0", "title": "{subject} 24시간 추이", "reason": "판정 전 실측 흐름" }
     ],
     "alert_cause": [
@@ -491,7 +491,7 @@
     ],
     "forecast": [
       { "if": { "rows": "gte:5", "arg.scope": "eq:national" }, "card": "forecast", "args": { "scope": "region" }, "keep": ["pollutant", "top_n"], "target": "rowFields", "rowArgs": { "region": "region" }, "title": "{region}만 보기", "reason": "전국에 여러 곳입니다. 1위가 있는 지역부터" },
-      { "if": { "rows": "gte:1" }, "card": "alert_cause", "keep": ["pollutant"], "target": "row0", "title": "{subject} 경고 원인", "reason": "1위 굴뚝을 모델이 왜 높게 봤는지" }
+      { "if": { "rows": "gte:1" }, "card": "alert_cause", "keep": ["pollutant"], "target": "row0", "title": "{subject} AI 판정 근거", "reason": "1위 굴뚝을 모델이 왜 높게 봤는지" }
     ],
     "attention": [
       { "if": { "rows": "gte:5", "arg.scope": "eq:national" }, "card": "attention", "args": { "scope": "region" }, "keep": ["condition", "threshold", "pollutant", "period"], "target": "rowFields", "rowArgs": { "region": "sido" }, "title": "{region}만 보기", "reason": "전국에 여러 곳입니다. 가장 심한 곳이 있는 지역부터" },

@@ -36,7 +36,7 @@ STALE = timedelta(minutes=60)  # 판정 기준 시각이 최신 측정보다 이
 PROB_THRESHOLD = 0.5  # '곧 넘을 곳'의 개수 집계 기준(목록은 순위로 보인다). E의 임계값이 정해지면 바꾼다
 MAX_TOP = 30
 _STAGE_SQL = "CASE d.stage " + " ".join(f"WHEN '{k}' THEN {v}" for k, v in STAGE_ORDER.items()) + " ELSE -1 END"
-_BASIS = "AI 판정 결과(30분마다 규칙 파일이 단계를 정하고, 모델은 진입 확률만 냅니다)."
+_BASIS = "AI 판정 결과(30분마다 규칙 파일이 단계를 정하고, 모델은 진입 점수만 냅니다)."
 _STD = "단계는 팀 규칙(기준 대비 70·80·90·100%)이며 법적 위반 여부를 판정하지 않습니다."
 
 
@@ -267,7 +267,7 @@ def forecast(db: Db, scope: Scope, item: str, top_n: int, obs_as_of: datetime | 
     tool = "forecast"
     item = item if item in ITEMS else "nox"
     top_n = max(1, min(int(top_n or 10), MAX_TOP))
-    title = f"{scope.label} 곧 넘을 곳({ITEM_LABEL[item]}, AI 판정)"
+    title = f"{scope.label} AI 판정 목록({ITEM_LABEL[item]})"
     meta = Meta(item=ITEM_LABEL[item], basis=_BASIS, standard_note=_STD)
     t = (db.query("SELECT max(measured_at) AS t FROM ml.decision WHERE item = %s AND measured_at <= %s", [item, now]) if now
          else db.query("SELECT max(measured_at) AS t FROM ml.decision WHERE item = %s", [item]))[0]["t"]  # OR 조건은 인덱스를 못 쓴다
@@ -305,7 +305,7 @@ def forecast(db: Db, scope: Scope, item: str, top_n: int, obs_as_of: datetime | 
             head = f"{at}의 판정 {cnt['n']}건이 모두 판단 보류입니다(측정 상태 이상: 점검·가동중지·미수신 등이라 예측하지 않음)."
         else:
             hold = f" 판단 보류 {cnt['n_hold']}건(측정 상태 이상)은 예측하지 않았습니다." if cnt["n_hold"] else ""
-            head = f"{at}에 주의 이상이거나 진입 확률이 있는 굴뚝이 없습니다.{hold}"
+            head = f"{at}에 주의 이상이거나 진입 점수가 있는 굴뚝이 없습니다.{hold}"
         return ToolResult(tool, "empty", title=title, summary={**summary, "n_hold": cnt["n_hold"]}, meta=meta, notices=[head, *notices])
     obs = _latest_obs(db, [(r["stack_key"], item) for r in rows], now)
     out = [{**ai_facts({**r, "measured_at": t}, obs.get((r["stack_key"], item)), now), "rank": i, "stack_key": r["stack_key"], "subject": f"{r['display_name']} 굴뚝 {r['stack_code']}", "stack": f"{r['display_name']} 굴뚝 {r['stack_code']}", "region": r["region_sido"], "stage": r["stage"],

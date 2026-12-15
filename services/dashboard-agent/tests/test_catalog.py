@@ -168,6 +168,7 @@ def test_llm_tool_list_unchanged():
     # 2026-12-09 갱신: decision_status view에 history(지난 판정 흐름)·check(예측 대 그 뒤 실측)와 설명(판정 이력은 이제 있다).
     # 2026-12-14 갱신: 카드 정리(준비 중·애매한 카드 삭제)로 request_form의 카드 전용 목록에서 month_card가 빠졌다.
     # 2026-12-14 갱신: 신호등 카드(signal)를 뺐다(단계 이름이 근접·정상으로 다른 카드와 달라 말이 어긋남). request_form 카드 목록에서 빠지고 도구는 남는다.
+    # 2026-12-15 갱신: 카드 이름을 내용에 맞췄다(AI 판정 목록·AI 판정 근거·사업장 자료 한 장). 반복형 에이전트(loop_tools)는 이 목록을 쓰지 않는다.
     # 도구 선택 정확도는 생성 문항으로 다시 재지 않는다 — 운영 질의 기록(spec 323)의 반응 신호로 본다.
     now = json.loads(json.dumps(build_tools(), ensure_ascii=False, sort_keys=True))
     before = json.loads((FIX / "llm_tools_snapshot.json").read_text(encoding="utf-8"))

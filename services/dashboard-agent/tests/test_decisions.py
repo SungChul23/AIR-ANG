@@ -131,7 +131,7 @@ def test_forecast_orders_by_stage_then_probability_and_counts(pgdb):
     assert [x["stage"] for x in r.rows] == ["초과", "경고", "주의", "정상"]  # 판단 보류는 뺀다, 정상은 확률이 있을 때만
     assert r.rows[0]["prob_pct"] is None and r.rows[3]["prob_pct"] == 55
     assert {k: v for k, v in r.summary.items() if k != "n_already_risk"} == {"n": 5, "n_alert": 3, "n_prob": 3, "n_ai_warn": 0, "threshold_pct": 50, "top_n": 10}
-    assert "주의 이상 3곳(실측), 60분 안 진입 확률 50% 이상 3곳(모델 추정, 참고)" in render(r)
+    assert "주의 이상 3곳(실측), 60분 안 진입 점수 50% 이상 3곳(모델 참고)" in render(r)
 
 
 def test_forecast_region_and_top_n(pgdb):
@@ -175,7 +175,7 @@ def test_decision_card_leads_to_cause_then_trend(pgdb):
     _seed(pgdb)
     res, nxt = _next(pgdb, "decision", {"scope": "stack_selected", "target": "S1:1", "pollutant": "nox"})
     assert res.status == "ok" and nxt["plan"]["card"] == "alert_cause" and nxt["plan"]["args"]["target"] == "S1:1"
-    assert nxt["title"] == "가나에너지(주) 굴뚝 1 경고 원인"
+    assert nxt["title"] == "가나에너지(주) 굴뚝 1 AI 판정 근거"
     res2, nxt2 = _next(pgdb, "alert_cause", nxt["plan"]["args"])
     assert res2.summary["view"] == "cause" and nxt2["plan"]["card"] == "trend"
 
