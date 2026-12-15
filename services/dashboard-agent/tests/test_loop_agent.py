@@ -499,9 +499,8 @@ def test_not_stage_is_below_where_that_stage_starts(pgdb):
 
 def test_prediction_rows_carry_no_measured_stage_and_say_shared_values_once():
     """12-15 R30: 예측 행의 '최신 실측 단계: 경고'로 걸러 'AI 판정 경고 8곳'을 셌다. 행마다 같은 값·같은 % 두 칸은 한 번만."""
-    from app.tools.core import ToolResult
+    from app.tools.core import ToolResult, col
     from app.tools.queries_ml import AI_COLS
-    from app.tools.core import col
 
     cols = [col("rank", "순위"), col("stack", "굴뚝"), col("ratio_pct", "판정 때 비율(실측)", "%"), *AI_COLS]
     rows = [{"rank": i, "stack": f"가나 굴뚝 {i}", "ratio_pct": p, "obs_ratio_pct": p, "obs_grade": g, "decided_at": "2026-12-10T09:00"}
