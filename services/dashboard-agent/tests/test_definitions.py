@@ -14,7 +14,7 @@ from app.tools.core import STAGE_TEXT
 
 def _fixed() -> dict[str, str]:
     """모델에게 매번 가는 고정 글을 자리별로."""
-    out = {"SYSTEM": loop_agent.SYSTEM}
+    out = {"SYSTEM": loop_agent.SYSTEM, "배경.AI": loop_agent._AI}  # 배경: 그 도구 결과와 함께 가는 정의
     for s in loop_tools.tool_specs():
         t = s["toolSpec"]
         out[t["name"]] = t["description"]
@@ -46,6 +46,13 @@ DEFS = [
     ("숫자 칸은 숫자를 말했을 때", "data_query.at_least_pct", "기준 대비 이 % 이상. 숫자를 말했을 때만.", "12-15 R15"),
     ("그때 조건은 그 기간 최고값", "data_query.compare_below_pct", "compare_to 기간 내내 기준 대비 이 % 미만이던 굴뚝만(그 기간 최고값으로 본다)", "12-15 R15: 그때 값이 이번 지표에 따라 뜻이 바뀌었다"),
     ("그때 조건은 한 호출에", "data_query.compare_to", "그때 조건(compare_*_pct)은 이번 조건과 한 호출에 함께 써야 굴뚝마다 두 조건이 함께 걸린다", "12-15 R15: 두 호출로 나눠 모델이 맞추다 위험 2곳을 빠뜨렸다"),
+    ("가장 높은 곳은 순서", "data_query.sort", "가장 높은·제일 많은 곳은 순서로 고르고, 무엇의 순서인지(지금 값·평균·기간 최고값)는 metric이 정한다",
+     "12-15 R02·R43·R05: 'max=기간 중 가장 높던 칸'에 끌려 '현재 가장 높은'·'평균이 가장 높은'을 max로 불렀다"),
+    ("max는 기간 최고값", "data_query.metric", "max=기간 최고값", "12-15 R02·R43·R05"),
+    ("묶은 행은 묶음마다 하나", "data_query.by", "행은 묶음·물질마다 가장 높은 굴뚝 하나다(묶음마다 단계별 몇 곳인지는 stage_count)",
+     "12-15 R22: 시도별 행(시도×물질)을 세어 '13개 시·도'(실제 10)라 했다"),
+    ("AI 사전 예측의 같은 말", "배경.AI", "AI 사전 예측(사용자가 말하는 AI 경고·사전 경고·AI 판정도 이것)", "12-14·12-15 R30: 'AI 판정 경고 이상'에 실측 단계를 붙였다"),
+    ("AI는 단계를 매기지 않는다", "배경.AI", "AI는 주의·경고 같은 단계를 매기지 않는다", "12-15 R30: 'AI 판정이 경고인 곳 8곳'"),
 ]
 
 # 있으면 안 되는 말: (자리, 말, 이유)
@@ -54,6 +61,7 @@ ABSENT = [
     ("data_query", "%", "도구 설명의 숫자는 답 검사가 '아는 사실'로 본다(no_lookup의 지어낸 '90%'가 통과했다)"),
     ("data_query", "기간 중 그 단계에 든 곳", "12-14 13회차: 이 문장으로 '경고'를 주의로, '현재 초과·위험'을 급등·횟수로 골랐다"),
     ("data_query", "'넘었거나 가까운 곳'은 stage=위험 이상", "12-14 13회차"),
+    ("data_query.metric", "가장 높던", "12-15 R02·R43·R05: 질문의 '가장 높은'이 max로 끌렸다"),
 ]
 
 
@@ -80,4 +88,4 @@ def test_the_whole_fixed_text_is_what_the_model_gets():
     specs = [s["toolSpec"] for s in loop_tools.tool_specs()]
     flat = json.dumps(specs, ensure_ascii=False)
     for k, v in _fixed().items():
-        assert k == "SYSTEM" or json.dumps(v, ensure_ascii=False)[1:-1] in flat, k
+        assert k == "SYSTEM" or k.startswith("배경.") or json.dumps(v, ensure_ascii=False)[1:-1] in flat, k

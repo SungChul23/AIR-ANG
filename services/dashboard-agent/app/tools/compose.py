@@ -288,6 +288,9 @@ def compose(db: Db, scope: Scope, items: list[str], period: Period, as_of: datet
         notices.append(f"묶음이 많아 기간 최고가 높은 {MAX_SERIES_GROUPS}개만 추이로 보여 드립니다.")
     meta = Meta(item=items_label(items), period_label=period.label, start=period.start, end=period.end, as_of=as_of)
     if not out:
+        if not int(total["n_ok"] or 0):  # 왜 비었는지(12-15 R10: 이름이 맞는데도 이름을 확인해 달라고 했다)
+            notices.insert(0, "이 기간에는 정상 값이 하나도 없고 모두 상태 이상(점검·미수신 등)입니다." if int(total["n_bad"] or 0)
+                           else "이 기간에는 이 대상의 측정 기록(값·상태)이 하나도 없습니다.")
         notices.insert(0, "조건에 맞는 값이 없습니다.")
     return ToolResult("data", "ok" if out else "empty", title, cols, out, summary, meta, notices=notices)
 

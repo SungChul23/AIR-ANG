@@ -54,7 +54,8 @@ _MEASURE = ("기준 대비 %는 그 굴뚝의 허용기준에 댄 값이다(굴�
 # 숫자 대조·유출 검사의 기준 글에서는 단계 범위를 뺀다(12-15에 SYSTEM으로 옮김): 조회 없이 '경고는 90%부터'처럼 지어낸 수가 SYSTEM에 있어 통과하지 않게,
 # 단계 뜻을 풀어 쓴 답이 프롬프트 유출로 막히지 않게. 단계 범위는 전처럼 측정 결과가 있을 때만 근거로 친다
 _SYSTEM_FACTS = SYSTEM.replace(f"{STAGE_TEXT} {RANGE_WORDS}", "")
-_AI = ("AI 예측은 NOx·SOx만, 판정 시각부터 60분 안에 기준의 90%(위험)에 들어설지만 본다. 주의·경고에 들어설지는 예측하지 않는다. 경고가 아니라 참고이며, 단계는 실측 규칙이 정한다.")
+_AI = ("AI 사전 예측(사용자가 말하는 AI 경고·사전 경고·AI 판정도 이것)은 NOx·SOx만, 판정 시각부터 60분 안에 기준의 90%(위험)에 들어설지만 본다. "
+       "AI는 주의·경고 같은 단계를 매기지 않는다: 'AI 판정이 경고'처럼 단계를 붙이지 않고 AI 사전 예측 몇 곳으로 말하며, 행의 단계는 실측 규칙이 정한 것이다.")
 BACKGROUND = {**dict.fromkeys(("now_status", "data", "surge", "period_report", "events", "missing", "stages"), _MEASURE),
               **dict.fromkeys(("decision_status", "decision_history", "decision_check", "forecast"), _AI), "needs_check": f"{_MEASURE} {_AI}",
               "explain": "말뜻만 적은 글이다. 물질의 성질이나 연기가 나는 까닭 같은 널리 알려진 상식은 덧붙여 답해도 된다. 어느 굴뚝의 값이 왜 그런지는 짐작하지 않는다. 벌금·처분·의무도 물었으면 doc_search_law로 이어서 찾는다."}
@@ -300,6 +301,8 @@ def _for_model(res: Any, text: str, must: list[str] | None = None) -> str:
     rows, total = labeled_rows(d), int((d.get("summary") or {}).get("n_rows_total") or len(d.get("rows") or []))
     body = {"status": d["status"], "background": BACKGROUND.get(d.get("tool") or ""), "answer": LEAD.get(d.get("tool") or "", "") + text, "rows": rows, "n_rows": total}
     meta = d.get("meta") or {}
+    if d.get("title"):  # 찾은 대상의 정식 이름(12-15 R10: 빈 결과에 찾은 곳이 없어 '이름을 확인해 달라'고 했다)
+        body["title"] = d["title"]
     body.update({k: meta[v] for k, v in (("item", "item"), ("period", "period_label")) if meta.get(v)})  # 무엇을 어느 기간으로 본 결과인지
     sm = d.get("summary") or {}
     if counts := {k: sm[v] for k, v in (("조건에 맞는 굴뚝 수", "n_hit_stacks"), ("조건에 맞는 사업장 수", "n_hit_sites"), ("조회한 굴뚝 수", "n_stacks"), ("사업장 수", "n_sites"),

@@ -101,13 +101,13 @@ TOOLS: list[tuple[str, str, dict[str, Any], list[str]]] = [
      '예: 가나에너지 1번 굴뚝 3일 NOx 추이 → {"target":"가나에너지 1번 굴뚝","item":"nox","last_hours":72,"metric":"avg_ratio","by":"time"}',
      {"asked": {"type": "array", "items": {"type": "string", "enum": list(ASKED)}, "maxItems": len(ASKED),
                 "description": "이 호출 말고 따로 함께 물은 것만. trend=추이, info=사업장 정보, prediction=예측, law=법령·벌금, report=보고서. 없으면 []."},
-      "metric": _s("*_ratio=허용기준 대비 %, *_value=농도. latest=지금 한 칸(기간을 받지 않는다), avg=기간 평균, max=기간 중 가장 높던 칸(max에 stage나 %를 걸면 기간에 한 번이라도 그 값에 든 곳, below_pct·not_stage를 걸면 기간 내내 그 아래라 한 번도 닿지 않은 곳), lowest=기간 최저. stage_count=지금 단계별 굴뚝 수(compare_to로 어제 같은 시각과 견준다). "
+      "metric": _s("*_ratio=허용기준 대비 %, *_value=농도. latest=지금 한 칸(기간을 받지 않는다), avg=기간 평균, max=기간 최고값(max에 stage나 %를 걸면 기간에 한 번이라도 그 값에 든 곳, below_pct·not_stage를 걸면 기간 내내 그 아래라 한 번도 닿지 않은 곳), lowest=기간 최저. stage_count=지금 단계별 굴뚝 수(compare_to로 어제 같은 시각과 견준다). "
                    "events=값이 stage나 %에 든 횟수·칸 수·지속 시간(비우면 초과), events_new=기간에 새로 초과한 곳. missing=값이 빈 칸과 수신('데이터 얼마나 들어왔어'): 빈 횟수(끊긴 횟수)·칸 수·비율·가장 긴 구간. 빈 칸마다 이유(상태)가 붙는다: 가동중지·점검중·보수중·미수신·확인중·미측정. "
                    "change=기간 처음과 끝의 차이, surge=급등해 지금도 높은 곳('상승 조짐'). needs_check=지금 확인할 굴뚝(실측 위험 이상과 AI 사전 예측).", list(METRICS)),
       "target": _TARGET, "name_contains": _NAMES, "region": _REGION, "favorites": _FAV, "item": _ITEM, "period": _PERIOD, "date_from": _FROM, "date_to": _TO,
       "time_from": _s("시작 시각 HH:MM."), "time_to": _s("끝 시각. 시각 하나('어제 오후 3시')면 time_from과 같게 쓴다."),
       "last_hours": {"type": "integer", "minimum": 1, "maximum": 168, "description": "최근 몇 시간(3일이면 72)."},
-      "by": _s("묶는 단위. 비우면 굴뚝별. site는 사업장을 물었을 때. time=시간 흐름(추이), hour_of_day=0~23시별.", BY),
+      "by": _s("묶는 단위. 비우면 굴뚝별. site는 사업장을 물었을 때. time=시간 흐름(추이), hour_of_day=0~23시별. 장소로 묶은 행은 묶음·물질마다 가장 높은 굴뚝 하나다(묶음마다 단계별 몇 곳인지는 stage_count).", BY),
       "stage": _s("이 단계인 곳만. ratio 지표·events·surge에 쓴다. "
                     "'초과·기준 넘은'은 초과(위험 이상이 아니다), '경고 이상'은 경고 이상. 정상=지금 재는 물질이 모두 정상(latest_ratio에만). 값 없음=그때 정상 값이 하나도 없는 굴뚝(빈 칸의 횟수·이유는 missing).", STAGES),
       "not_stage": _s("이 단계에 닿지 않은 곳만(그 단계가 시작하는 % 미만). latest_ratio면 지금, max_ratio면 기간 내내.", NOT_STAGES),
@@ -115,7 +115,7 @@ TOOLS: list[tuple[str, str, dict[str, Any], list[str]]] = [
       "below_pct": {"type": "number", "description": "기준 대비 이 % 미만. 숫자를 말했을 때만."},
       "order_by": _s("events·missing의 순서. times=횟수, total=칸 수, longest=가장 긴 구간.", ORDER),
       "missing_reason": _s("missing에서 이 이유의 빈 칸만. '안 보내는 곳'=미수신.", list(REASON)),
-      "sort": _s("비우면 큰 값부터.", ["high", "low"]),
+      "sort": _s("순서. 비우면 큰 값부터. 가장 높은·제일 많은 곳은 순서로 고르고, 무엇의 순서인지(지금 값·평균·기간 최고값)는 metric이 정한다.", ["high", "low"]),
       "limit": {"type": "integer", "minimum": 1, "maximum": 40, "description": "몇 개만. 개수를 말했을 때만."},
       "compare_to": _s("이 시점과 견준다. '어제보다'·'지난주보다'·'어제 ~였다가'라고 말했을 때만. 그때 조건(compare_*_pct)은 이번 조건과 한 호출에 함께 써야 굴뚝마다 두 조건이 함께 걸린다.", COMPARE),
       "compare_at_least_pct": {"type": "number", "description": "compare_to 기간에 한 번이라도 기준 대비 이 % 이상이던 굴뚝만(그 기간 최고값으로 본다. 이번 지표와 상관없다)."},

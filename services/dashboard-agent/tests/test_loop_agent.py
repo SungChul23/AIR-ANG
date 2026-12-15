@@ -17,7 +17,7 @@ from tests.test_report_items import seven  # noqa: F401 HCl·먼지가 있는 �
 SYSTEM_MAX = 810  # 12-15: 500 → 660, 단계 범위를 도구 칸에서 기본 지식으로 옮김. → 740, 범위 말(이상·이하) 정의를 칸 설명에서 기본 지식으로 옮김. → 810, 쓴 글은 그대로 보인다는 정의(고정 글 전체는 FIXED_MAX가 묶는다)
 DESC_MIN, DESC_MAX = 200, 750
 TOOLS_COUNT = 8
-FIXED_MAX = 11900  # 시스템 + 도구 정의 글자 수(12-11: 10,600 → 10,700, 도구 경계 문구. 12-14: → 11,100, 단계 정의·수신 말 → 11,400, 기간·빈 칸 이유 정의와 그때 조건 칸. 12-15: → 11,700, max에 거는 조건의 뜻과 그때 조건(최고값) 정의 → 11,800, 단계 부정 칸 not_stage → 11,900, 쓴 글은 그대로 보인다는 정의)
+FIXED_MAX = 12000  # 시스템 + 도구 정의 글자 수(12-11: 10,600 → 10,700, 도구 경계 문구. 12-14: → 11,100, 단계 정의·수신 말 → 11,400, 기간·빈 칸 이유 정의와 그때 조건 칸. 12-15: → 11,700, max에 거는 조건의 뜻과 그때 조건(최고값) 정의 → 11,800, 단계 부정 칸 not_stage → 11,900, 쓴 글은 그대로 보인다는 정의 → 12,000, '가장 높은'은 순서(sort)·묶은 행의 뜻(R02·R22))
 # 예시를 두지 않는 도구: 검색어를 자유 글로 쓰는 도구는 예시 문장을 글자 그대로 베꼈다(12-11 실측 #11, 그 전 #22·#23). 예시가 없는 만큼 최소 길이도 낮춘다
 NO_EXAMPLE, DESC_MIN_NO_EXAMPLE = {"doc_search_law"}, 150
 
@@ -534,6 +534,14 @@ def test_now_result_says_it_cannot_tell_how_much_came_in():
 
     body = json.loads(loop_agent._for_model(ToolResult("now_status", "ok", "가나 굴뚝 1 지금 상태"), "표"))
     assert body["answer"].startswith("본 것: 굴뚝·물질마다 가장 최근") and "metric=missing" in body["answer"]
+
+
+def test_empty_result_says_what_was_found_and_why_it_is_empty(pgdb):
+    """12-15 R10: 이름은 맞게 찾았는데(지난달 자료가 없음) 빈 결과에 찾은 곳이 없어 '이름을 확인해 달라'고 했다."""
+    r = ask_data(pgdb, metric="avg_value", target="가나에너지 1번 굴뚝", item="nox", date_from="2026-01-01", date_to="2026-01-31")
+    body = json.loads(loop_agent._for_model(r, ""))
+    assert r.status == "empty" and "가나에너지" in body["title"]
+    assert "이 기간에는 이 대상의 측정 기록(값·상태)이 하나도 없습니다." in body["notes"]
 
 
 # ── 실제 Haiku가 한 호출(12-10 확인 27문항, 이름만 가상으로) ──
