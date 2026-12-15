@@ -91,7 +91,7 @@ def compose(db: Db, scope: Scope, items: list[str], period: Period, as_of: datet
             by: list[str] | None = None, grade: str | None = None, or_above: bool = False, at_least: float | None = None, below: float | None = None,
             empty_reason: str | None = None, sort: str = "high", top_n: int | None = None, limit_scale: float | None = None, every: bool = False, peaks: bool = False, per_stack: bool = False,
             period_then: Period | None = None, at_least_b: float | None = None, below_b: float | None = None) -> ToolResult:
-    """period_then·at_least_b·below_b: 굴뚝마다 다른 기간(period_then)의 같은 집계에도 조건을 건다('어제 80% 미만이었다가 오늘 90% 이상', 12-14 R15). 행에 그때 값(v_b)이 붙는다.
+    """period_then·at_least_b·below_b: 굴뚝마다 다른 기간(period_then)의 최고값에도 조건을 건다('어제 80% 미만이었다가 오늘 90% 이상', 12-14 R15). 이번 쪽 집계와 상관없이 그때는 늘 최고(below=내내 미만, at_least=한 번이라도 이상). 행에 그때 최고(v_b)가 붙는다.
     every: 거르기·40행 한도 없이 모든 묶음(두 시점 비교의 비교 쪽). limit_scale: 허용기준을 이 배율로 바꿨다고 가정(0.9 = 기준 10% 낮춤). 비율을 처음 읽을 때 한 번 나눠 초과·단계·순위가 모두 따른다."""
     by = [b for b in (by or []) if b]
     stage_count = metric == "grade" and agg == "count"  # 굴뚝마다 가장 높은 단계 하나로 센다: 물질로 나누지 않는다
@@ -145,11 +145,10 @@ def compose(db: Db, scope: Scope, items: list[str], period: Period, as_of: datet
             sel_val += f", (array_agg(m.measured_at ORDER BY m.ratio_pct DESC, m.measured_at) FILTER (WHERE {_VALID} AND m.ratio_pct IS NOT NULL))[1] AS top_at"
     cte_args = list(got[3]) if len(got) > 3 else []
     two = period_then is not None and (at_least_b is not None or below_b is not None)
-    if two and not (metric == "ratio" and agg in ("mean", "max", "min") and "stack" in by and not timed):
-        raise ComposeError("그때의 조건은 굴뚝별 기준 대비 평균·최고·최저에만 겁니다.")
-    if two:  # 같은 굴뚝·물질의 그때 값(같은 집계)
-        fn_b = {"mean": "avg", "max": "max", "min": "min"}[agg]
-        extra_ctes += f""", tb AS (SELECT st.stack_key, b.item, {fn_b}(b.ratio_pct{f' / {scale:.4f}' if scale else ''}) FILTER (WHERE {_VALID.replace('m.', 'b.')}) AS vb
+    if two and not (metric == "ratio" and agg in ("latest", "mean", "max", "min") and "stack" in by and not timed):
+        raise ComposeError("그때의 조건은 굴뚝별 기준 대비 %에만 겁니다.")
+    if two:  # 같은 굴뚝·물질의 그때 최고(이번 쪽 집계와 상관없이 하나의 뜻)
+        extra_ctes += f""", tb AS (SELECT st.stack_key, b.item, max(b.ratio_pct{f' / {scale:.4f}' if scale else ''}) FILTER (WHERE {_VALID.replace('m.', 'b.')}) AS vb
                   FROM obs.measurement_30m b JOIN st ON {stacks_on(scope, 'b')} WHERE b.item = ANY(%s) AND b.measured_at >= %s AND b.measured_at < %s GROUP BY st.stack_key, b.item)"""
         cte_args += [items, period_then.start, period_then.end]
     having, hargs = [], []
@@ -254,7 +253,7 @@ def compose(db: Db, scope: Scope, items: list[str], period: Period, as_of: datet
     if any("hits" in x for x in out):
         cols.append(col("hits", "조건에 든 물질 전부"))
     if two:
-        cols.append(col("v_b", f"{vlabel} — {period_then.label}", vunit))
+        cols.append(col("v_b", f"기준 대비 최고 — {period_then.label}", "%"))
     if peaks:
         cols.append(col("top_grade", "단계" if agg == "latest" else "최고의 단계"))
     names = items_label(items)
@@ -267,7 +266,7 @@ def compose(db: Db, scope: Scope, items: list[str], period: Period, as_of: datet
         if not rows and not timed:
             summary.update(n_rows_total=0, **({"n_hit_stacks": 0, "n_hit_sites": 0} if "stack" in by else {}))
     if two:
-        summary["condition"] = f"{period.label} {summary.get('condition') or '조건 없음'}, {period_then.label} {condition(None, False, at_least_b, below_b)[1]}"
+        summary["condition"] = f"{period.label} {summary.get('condition') or '조건 없음'}, {period_then.label} 최고 {condition(None, False, at_least_b, below_b)[1]}"
     if rows and not timed:  # 40행·상위 N으로 자르기 전 개수('몇 곳'의 답)
         summary["n_rows_total"] = int(rows[0]["n_all"])
         if "stack" in by:

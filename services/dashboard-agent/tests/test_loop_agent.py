@@ -17,7 +17,7 @@ from tests.test_report_items import seven  # noqa: F401 HCl·먼지가 있는 �
 SYSTEM_MAX = 500
 DESC_MIN, DESC_MAX = 200, 750
 TOOLS_COUNT = 8
-FIXED_MAX = 11400  # 시스템 + 도구 정의 글자 수(12-11: 10,600 → 10,700, 도구 경계 문구. 12-14: → 11,100, 단계 정의·수신 말 → 11,400, 기간·빈 칸 이유 정의와 그때 조건 칸)
+FIXED_MAX = 11700  # 시스템 + 도구 정의 글자 수(12-11: 10,600 → 10,700, 도구 경계 문구. 12-14: → 11,100, 단계 정의·수신 말 → 11,400, 기간·빈 칸 이유 정의와 그때 조건 칸. 12-15: → 11,700, max에 거는 조건의 뜻과 그때 조건(최고값) 정의)
 # 예시를 두지 않는 도구: 검색어를 자유 글로 쓰는 도구는 예시 문장을 글자 그대로 베꼈다(12-11 실측 #11, 그 전 #22·#23). 예시가 없는 만큼 최소 길이도 낮춘다
 NO_EXAMPLE, DESC_MIN_NO_EXAMPLE = {"doc_search_law"}, 150
 
@@ -80,9 +80,9 @@ def test_calls_map_to_existing_queries():
     ("data_query", {"metric": "latest_ratio", "period": "yesterday"}, "한 칸|시각 하나"),
     ("data_query", {"metric": "latest_ratio", "stage": "정상", "period": "today"}, "max_ratio"),  # 기간을 말없이 지금 한 칸으로 바꾸지 않는다(12-14 R21)
     ("data_query", {"metric": "max_ratio", "compare_below_pct": 80}, "compare_to"),
-    ("data_query", {"metric": "stage_count", "stage": "정상", "period": "today"}, "max_ratio"),
+    ("data_query", {"metric": "stage_count", "stage": "정상", "period": "today"}, "stage_count는 지금 한 칸"),  # 바꾸기 전 지표로 거절한다(12-15 X1)
     ("data_query", {"metric": "events", "stage": "가동중지"}, "그 값은 missing_reason 칸의 값"),  # 다른 칸의 값은 그 칸을 알려 준다  # 지금 한 칸의 수: today를 말없이 지금으로 바꾸지 않는다
-    ("data_query", {"metric": "latest_ratio", "compare_to": "yesterday", "compare_below_pct": 80}, "avg_ratio"),
+    ("data_query", {"metric": "events", "compare_to": "yesterday", "compare_below_pct": 80}, "ratio 지표"),
     ("data_query", {"metric": "events", "by": "time"}, "hour_of_day"),
     ("data_query", {"metric": "events", "last_hours": 3, "period": "today"}, "last_hours"),
     ("data_query", {"metric": "max_ratio", "missing_reason": "미수신"}, "metric=missing"),
@@ -473,12 +473,15 @@ def test_rankings_show_each_stack_once(pgdb, seven):  # noqa: F811
 
 
 def test_a_condition_can_hold_on_both_periods_per_stack(pgdb):
-    """'어제 80% 미만이었다가 오늘 90% 이상'(12-14 R15): 굴뚝마다 두 기간의 같은 집계에 조건을 함께 건다."""
+    """'어제 80% 미만이었다가 오늘 90% 이상'(12-14 R15): 굴뚝마다 그때의 최고값에도 조건을 함께 건다(이번 쪽은 지금 값이어도 된다, 12-15)."""
     a = {"metric": "max_ratio", "item": "nox", "period": "today", "at_least_pct": 0, "compare_to": "yesterday"}
     r = ask_data(pgdb, **a, compare_below_pct=1000)
-    assert r.rows and all(x["v"] >= 0 and x["v_b"] < 1000 for x in r.rows) and "하루 1000% 미만" in r.summary["condition"]
+    assert r.rows and all(x["v"] >= 0 and x["v_b"] < 1000 for x in r.rows) and "하루 최고 1000% 미만" in r.summary["condition"]
     assert ask_data(pgdb, **a, compare_below_pct=0).status == "empty"
     assert ask_data(pgdb, **a, compare_at_least_pct=0).summary["n_hit_stacks"] == r.summary["n_hit_stacks"]
+    now = ask_data(pgdb, metric="latest_ratio", item="nox", at_least_pct=0, compare_to="yesterday", compare_below_pct=1000)  # 지금 값 + 어제 내내 미만
+    assert now.rows and all(x["v_b"] < 1000 for x in now.rows) and "하루 최고 1000% 미만" in now.summary["condition"]
+    assert one("data_query", metric="latest_ratio", stage="경고 이상", compare_to="yesterday", compare_below_pct=80)[0] == "compose"  # 그때 조건이 있으면 단계별 수가 아니라 목록
     assert one("data_query", metric="max_ratio", below_pct=0)[1]["below"] == 0  # 0은 버리지 않는다
 
 
@@ -486,7 +489,7 @@ def test_status_reasons_and_period_words_are_defined_where_the_model_reads_them(
     q = next(t for t in loop_tools.TOOLS if t[0] == "data_query")
     metric, period = q[2]["metric"]["description"], q[2]["period"]["description"]
     assert "events=값이 stage나 %에 든 횟수" in metric and "missing=값이 빈 칸" in metric and "stage_count=지금 단계별 굴뚝 수(compare_to로 어제 같은 시각과" in metric
-    assert "가동중지" in metric and "missing_reason" in q[2] and "today=오늘 0시부터 지금까지" in period and "'한 번도 X 안 한'은 max" in metric
+    assert "가동중지" in metric and "missing_reason" in q[2] and "today=오늘 0시부터 지금까지" in period and "below_pct=N을 걸면 기간 내내 N% 미만" in metric and "기간 내내" in q[2]["compare_below_pct"]["description"]
 
 
 def test_stage_comparison_gives_both_counts(pgdb):
