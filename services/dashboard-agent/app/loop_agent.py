@@ -243,10 +243,11 @@ def must_say(d: dict[str, Any]) -> list[str]:
         hit = [r["subject"] for r in rows if any(r.get(f"{i['id']}_exceed") for i in s.get("items") or [])]  # 행에는 7종이 다 있다: 개수와 같은 표시 물질만
         out.append(f"이 기간에 한 번이라도 표의 물질로 기준을 넘은 굴뚝 {n}곳(지금 넘고 있다는 뜻이 아니다)" + (f": {_names(hit)}. 이 밖의 굴뚝은 최고값이 높아도 넘지 않았다" if n and n == len(hit) else ""))
     if d.get("tool") == "forecast" and rows:
-        out.append("이 목록은 위험 진입을 예측한 굴뚝만이다. 이미 위험·초과인 곳과 진입을 예측하지 않은 곳은 들어 있지 않다. 한 곳의 예측은 target으로 조회한다" if s.get("entry") else
+        out.append("이 목록은 group이 'AI 사전 예측'인 굴뚝(90% 아래인데 위험 진입을 예측)과 '곧 초과 예측'인 굴뚝(지금 90~100%인데 60분 뒤 예측 비율 100% 이상. 진입 점수가 없고 규칙 단계도 아니라 AI 사전 예측이라고 부르지 않는다)뿐이다. "
+                   "이미 초과인 곳과 예측하지 않은 곳은 들어 있지 않다. 한 곳의 예측은 target으로 조회한다" if s.get("entry") else
                    "이 목록은 앞선 몇 곳뿐이다. 목록에 없는 굴뚝은 예측이 없는 것이 아니라 조회하지 않은 것이다. 한 곳의 예측은 target으로 조회한다")
-        if s.get("entry") and int(s["n_ai_warn"]) > len(rows):
-            out.append(f"위험 진입을 예측한 굴뚝은 모두 {s['n_ai_warn']}곳이고, 표에는 점수가 높은 {len(rows)}곳을 보인다")
+        if s.get("entry") and int(s["n_ai_warn"]) > sum(r.get("group") != "곧 초과 예측" for r in rows):
+            out.append(f"위험 진입을 예측한 굴뚝은 모두 {s['n_ai_warn']}곳이고, 표에는 점수가 높은 {sum(r.get('group') != '곧 초과 예측' for r in rows)}곳을 보인다")
     return out
 
 

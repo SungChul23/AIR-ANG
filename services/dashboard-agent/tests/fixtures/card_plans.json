@@ -1,7 +1,7 @@
 [
   {
     "card": "attention",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "scope": "national",
       "pollutant": "nox",
@@ -11,7 +11,7 @@
   },
   {
     "card": "overnight",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "scope": "favorites",
       "pollutant": "nox",
@@ -20,7 +20,7 @@
   },
   {
     "card": "reception",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "scope": "national",
       "pollutant": "nox",
@@ -30,7 +30,7 @@
   },
   {
     "card": "rank",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "scope": "national",
       "pollutant": "nox",
@@ -42,7 +42,7 @@
   },
   {
     "card": "forecast",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "scope": "national",
       "pollutant": "nox",
@@ -52,7 +52,7 @@
   },
   {
     "card": "stack_summary",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "scope": "stack_selected",
       "pollutant": "nox",
@@ -61,7 +61,7 @@
   },
   {
     "card": "value",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "scope": "stack_selected",
       "pollutant": "nox",
@@ -72,7 +72,7 @@
   },
   {
     "card": "trend",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "scope": "stack_selected",
       "pollutant": "nox",
@@ -83,7 +83,7 @@
   },
   {
     "card": "compare",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "compare_by": "period",
       "scope": "stack_selected",
@@ -96,7 +96,7 @@
   },
   {
     "card": "site",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "show": "stacks",
       "scope": "site_selected",
@@ -108,7 +108,7 @@
   },
   {
     "card": "region_compare",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "scope": "site_selected",
       "pollutant": "nox",
@@ -118,7 +118,7 @@
   },
   {
     "card": "decision",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "scope": "stack_selected",
       "pollutant": "nox",
@@ -127,7 +127,7 @@
   },
   {
     "card": "alert_cause",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "scope": "stack_selected",
       "pollutant": "nox",
@@ -137,7 +137,7 @@
   },
   {
     "card": "gaps",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "scope": "stack_selected",
       "pollutant": "nox",
@@ -147,7 +147,7 @@
   },
   {
     "card": "device_suspect",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "scope": "stack_selected",
       "pollutant": "nox",
@@ -157,7 +157,7 @@
   },
   {
     "card": "report",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "kind": "daily",
       "scope": "national"
@@ -165,7 +165,7 @@
   },
   {
     "card": "exceed",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "show": "count",
       "scope": "national",
@@ -175,28 +175,28 @@
   },
   {
     "card": "rules_quick",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "subject": "exceed_time"
     }
   },
   {
     "card": "limits",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "pollutant": "nox"
     }
   },
   {
     "card": "penalty",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "violation": "device_fault"
     }
   },
   {
     "card": "law_text",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "law_ref": "act:제32조",
       "view": "text"
@@ -204,14 +204,14 @@
   },
   {
     "card": "term",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {
       "word": "30분 평균치"
     }
   },
   {
     "card": "status_help",
-    "version": "2026-12-15.4",
+    "version": "2026-12-15.5",
     "args": {}
   }
 ]

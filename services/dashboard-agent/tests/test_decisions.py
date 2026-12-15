@@ -287,6 +287,23 @@ def test_two_kinds_of_warning_are_told_apart_with_the_current_percent(pgdb):
     assert "가나에너지(주) 굴뚝 2 · NOx: 경고(실측 80% 이상) — 지금 비율이 기준의 80% 이상. 판정 때 비율 84%(실측)" in text
 
 
+def test_ai_list_adds_stacks_in_danger_predicted_to_exceed_without_a_score(pgdb):
+    """12-15 결정: 진입 점수는 90% 아래에만 있다. 지금 90~100%이고 60분 뒤 예측 비율이 100% 이상이면 '곧 초과 예측'으로 따로 붙인다(점수 없음, 규칙 단계 아님)."""
+    from app import loop_agent
+
+    _seed(pgdb, rows=[("S1", "1", "nox", "경고", "model_entry", 62.0, 0.71, None), ("S2", "1", "nox", "위험", "current_danger", 95.0, None, 104.0),
+                      ("S3", "1", "nox", "위험", "current_danger", 92.0, None, 88.0), ("S4", "1", "nox", "위험", "current_danger", 93.0, None, None)])
+    r = call(pgdb, "forecast", {"scope": "national", "pollutant": "nox", "entry": True})
+    soon = [x for x in r.rows if x["group"] == "곧 초과 예측"]
+    assert [(x["ratio_pct"], x["pred_pct"], x["prob_pct"]) for x in soon] == [(95.0, 104.0, None)]
+    assert all(x["group"] == "AI 사전 예측" for x in r.rows[: len(r.rows) - len(soon)]) and r.summary["n_soon"] == 1
+    text = render(r)
+    assert "60분 뒤 초과로 예측한 굴뚝은 1곳입니다" in text and "지금 95.0% → 60분 뒤 예측 104.0%" in text
+    assert "60분 뒤 예측 비율이 없어 곧 초과 여부를 알 수 없습니다" in text  # S4:1은 예측 비율이 없다
+    said = " ".join(loop_agent.must_say({"tool": "forecast", "summary": r.summary, "rows": r.rows}))
+    assert "곧 초과 예측" in said and "AI 사전 예측이라고 부르지 않는다" in said
+
+
 def test_forecast_counts_ai_warnings_and_hold_reason_is_v2(pgdb):
     _seed(pgdb, rows=V2_ROWS)
     r = call(pgdb, "forecast", {"scope": "national", "pollutant": "nox"})

@@ -42,6 +42,7 @@ _STD = "단계는 팀 규칙(기준 대비 70·80·90·100%)이며 법적 위반
 
 SLOT = timedelta(minutes=30)
 RECHECK_RATIO = 70  # 앞선 판정 뒤 최신 실측이 이 % 이상이면 그 판정이 틀릴 수 있다고 알린다(12-09 결정)
+SOON_EXCEED = 100  # 곧 초과 예측(12-15 결정): 지금 실측 90~100%(위험)이고 60분 뒤 예측 비율(회귀)이 이 % 이상. 진입 점수가 없는 구간이라 규칙 단계가 아니라 모델 숫자로 고른다
 HORIZON = timedelta(minutes=60)  # 판정이 내다보는 끝(분류: 30·60분 뒤 90% 진입, 회귀: 60분 뒤 한 점)
 
 
@@ -209,7 +210,8 @@ def decision_status(db: Db, scope: Scope, item: str | None, view: str, obs_as_of
 
 def entry_list(db: Db, scope: Scope, items: list[str], top_n: int | None, obs_as_of: datetime | None, now: datetime | None = None) -> ToolResult:
     """60분 안 위험 진입을 예측한 굴뚝만(AI 사전 예측), 진입 점수가 높은 순. 굴뚝마다 한 줄.
-    forecast는 단계가 높은 순이라 이미 초과한 굴뚝이 목록을 채웠다(12-10 팀 시험: '곧 위험해질 곳 5곳'에 초과한 곳)."""
+    forecast는 단계가 높은 순이라 이미 초과한 굴뚝이 목록을 채웠다(12-10 팀 시험: '곧 위험해질 곳 5곳'에 초과한 곳).
+    그 뒤에 '곧 초과 예측' 묶음(12-15): 진입 점수는 90% 아래에만 있어, 지금 90~100%인 굴뚝은 60분 뒤 예측 비율이 SOON_EXCEED% 이상인 것을 따로 붙인다(점수 없음, 규칙 단계 아님)."""
     label = "·".join(ITEM_LABEL[i] for i in items)
     title = f"{scope.label} AI 사전 예측({label}, 60분 안 위험 진입)"
     meta = Meta(item=label, basis=_BASIS, standard_note=_STD)
@@ -217,6 +219,7 @@ def entry_list(db: Db, scope: Scope, items: list[str], top_n: int | None, obs_as
     got: list[dict] = []
     times: dict[str, datetime] = {}
     n = n_hold = 0
+    band: list[dict] = []  # 지금 90~100%(위험): 진입 점수가 없는 구간
     for it in items:
         t = db.query(f"SELECT max(measured_at) AS t FROM ml.decision WHERE item = %s{' AND measured_at <= %s' if now else ''}", [it, *([now] if now else [])])[0]["t"]
         if t is None:
@@ -224,11 +227,12 @@ def entry_list(db: Db, scope: Scope, items: list[str], top_n: int | None, obs_as
         times[it] = t
         rows = db.query(
             f"""WITH {_SCOPE_STACKS.format(where=where)}
-                SELECT d.stack_key, d.item, d.measured_at, st.stack_code, st.display_name, st.region_sido, d.stage, d.rule, d.ratio_pct, d.entry_prob_60m
+                SELECT d.stack_key, d.item, d.measured_at, st.stack_code, st.display_name, st.region_sido, d.stage, d.rule, d.ratio_pct, d.entry_prob_60m, d.pred_ratio_60m
                 FROM st JOIN ml.decision d ON d.measured_at = %s AND d.stack_key = st.stack_key AND d.item = %s""", [*sp, t, it])
         n += len(rows)
         n_hold += sum(r["stage"] == "판단 보류" for r in rows)
         got += [r for r in rows if r["rule"] in AI_WARN_RULES]
+        band += [r for r in rows if r["rule"] not in AI_WARN_RULES and r["ratio_pct"] is not None and 90 <= r["ratio_pct"] < 100]
     if not times:
         return ToolResult("forecast", "empty", title=title, notices=[_last_run(db)], meta=meta)
     meta.as_of = max(times.values())
@@ -247,16 +251,40 @@ def entry_list(db: Db, scope: Scope, items: list[str], top_n: int | None, obs_as
                                    "stage": r["stage"], "stage_label": stage_label(r["stage"], r["rule"]), "rule": rule_ko(r["rule"]), "rule_id": r["rule"], "ratio_pct": r["ratio_pct"],
                                    "prob_pct": None if r["entry_prob_60m"] is None else round(r["entry_prob_60m"] * 100)}
     rows_out = list(out.values())[: max(1, min(int(top_n or MAX_TOP), MAX_TOP))]
-    summary = {"entry": True, "n": n, "n_hold": n_hold, "n_ai_warn": len(out), "n_passed": len(passed), "n_rows_total": len(out)}
+    soon_c = sorted((r for r in band if r["pred_ratio_60m"] is not None and r["pred_ratio_60m"] >= SOON_EXCEED), key=lambda r: (-r["pred_ratio_60m"], r["stack_key"], r["item"]))
+    obs.update(_latest_obs(db, [(r["stack_key"], r["item"]) for r in soon_c], now))
+    soon, soon_passed = [], []
+    for r in soon_c:
+        name, facts = f"{r['display_name']} 굴뚝 {r['stack_code']}", ai_facts(r, obs.get((r["stack_key"], r["item"])), now)
+        if facts.get("obs_grade") == "초과":  # 판정 뒤 실측이 이미 100% 이상: '곧'이 아니다
+            soon_passed.append(f"{name} {ITEM_LABEL[r['item']]} {facts['obs_ratio_pct']:.1f}%")
+            continue
+        soon.append({**facts, "group": "곧 초과 예측", "rank": len(rows_out) + len(soon) + 1, "stack_key": r["stack_key"], "subject": name, "stack": name, "region": r["region_sido"],
+                     "item": ITEM_LABEL[r["item"]], "stage": r["stage"], "stage_label": stage_label(r["stage"], r["rule"]), "rule": rule_ko(r["rule"]), "rule_id": r["rule"],
+                     "ratio_pct": r["ratio_pct"], "pred_pct": r["pred_ratio_60m"], "prob_pct": None, "score": "점수 없음(이미 90% 이상이라 진입 점수를 내지 않음)",
+                     "entry_target": f"곧 초과 예측(지금 위험, 60분 뒤 예측 비율 {SOON_EXCEED}% 이상 · 규칙 단계 아님)"})
+    for x in rows_out:
+        x["group"] = "AI 사전 예측"
+    n_band_nopred = sum(r["pred_ratio_60m"] is None for r in band)
+    summary = {"entry": True, "n": n, "n_hold": n_hold, "n_ai_warn": len(out), "n_passed": len(passed), "n_rows_total": len(out),
+               "n_soon": len(soon), "n_band": len(band), "n_band_nopred": n_band_nopred, "soon_pct": SOON_EXCEED}
     notices = _stale_notice(min(times.values()), obs_as_of)
     if n_hold:
         notices.append(f"판정 {n}건 중 {n_hold}건은 판단 보류(점검·가동중지·미수신 등)라 예측하지 않았습니다.")
     if passed:
         notices.append(f"예측한 뒤 실측이 이미 위험 이상이 되어 목록에서 뺀 곳: {', '.join(passed[:5])}{f' 외 {len(passed) - 5}건' if len(passed) > 5 else ''}.")
-    if not out:
+    notices.append(f"곧 초과 예측 {len(soon)}곳: 지금 실측이 기준의 90~100%이고 모델의 60분 뒤 예측 비율이 {SOON_EXCEED}% 이상인 굴뚝입니다(진입 점수 없음, 규칙 단계가 아닌 모델 참고값)." if soon
+                   else f"곧 초과 예측(지금 90~100%이고 60분 뒤 예측 비율 {SOON_EXCEED}% 이상)인 굴뚝은 없습니다.")
+    if n_band_nopred:
+        notices.append(f"지금 90~100%인 굴뚝 {len(band)}곳 중 {n_band_nopred}곳은 60분 뒤 예측 비율이 없어 곧 초과 여부를 알 수 없습니다.")
+    if soon_passed:
+        notices.append(f"곧 초과를 예측한 뒤 실측이 이미 초과가 되어 뺀 곳: {', '.join(soon_passed[:5])}{f' 외 {len(soon_passed) - 5}건' if len(soon_passed) > 5 else ''}.")
+    rows_out = rows_out + soon
+    if not rows_out:
         head = f"{meta.as_of:%Y-%m-%d %H:%M} 기준 {scope.label}" + ("에는 AI 판정 결과가 없습니다." if not n else "에서 60분 안 위험 진입을 예측한 굴뚝이 없습니다.")
         return ToolResult("forecast", "empty", title=title, summary=summary, meta=meta, notices=[head, *notices])
-    cols = [col("rank", "순위"), col("stack", "굴뚝"), col("region", "지역"), col("item", "물질"), col("ratio_pct", "판정 때 비율(실측)", "%"), *AI_COLS]
+    cols = [col("rank", "순위"), col("group", "묶음"), col("stack", "굴뚝"), col("region", "지역"), col("item", "물질"), col("ratio_pct", "판정 때 비율(실측)", "%"),
+            *([col("pred_pct", "60분 뒤 예측 비율(모델)", "%")] if soon else []), *AI_COLS]
     if any("also" in x for x in rows_out):
         cols.append(col("also", "함께 예측된 물질"))
     return ToolResult("forecast", "ok", title=title, columns=cols, rows=rows_out, summary=summary, meta=meta, notices=[*notices, PROB_NOTE])

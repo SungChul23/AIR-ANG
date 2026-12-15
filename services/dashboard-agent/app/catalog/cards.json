@@ -1,6 +1,6 @@
 {
   "$comment": "카드 카탈로그(유일한 원본). 화면(web-v2 agent/cards/cards.json은 이 파일의 복사본)·서버 검증(app/tools/catalog.py)·문서(scripts/gen_card_doc.py)가 모두 이 파일만 읽는다. 고친 뒤에는 version을 올리고 scripts/sync_catalog.sh로 화면에 복사한다.",
-  "version": "2026-12-15.4",
+  "version": "2026-12-15.5",
 
   "slots": {
     "scope": {
@@ -173,8 +173,8 @@
       ]
     },
     {
-      "id": "forecast", "category": "check", "title": "AI 사전 예측", "job": "아직 위험(기준의 90%) 아래인데 AI가 60분 안에 위험에 들어설 것으로 예측한 굴뚝(진입 점수 높은 순)",
-      "note": "이미 위험·초과인 굴뚝은 빼고 보여 줍니다. 진입 점수는 모델 참고값이며 확률로 단정하지 않습니다.",
+      "id": "forecast", "category": "check", "title": "AI 사전 예측", "job": "아직 위험(기준의 90%) 아래인데 AI가 60분 안에 위험에 들어설 것으로 예측한 굴뚝(진입 점수 높은 순), 그리고 지금 위험(90~100%)인데 60분 뒤 초과로 예측된 굴뚝",
+      "note": "이미 초과인 굴뚝은 뺍니다. 진입 점수는 모델 참고값이며 확률로 단정하지 않습니다. 곧 초과 예측은 모델의 60분 뒤 예측 비율로 고른 것이라 점수가 없고 규칙 단계도 아닙니다.",
       "output": "table", "readiness": "ready", "engine": "db", "tool": "forecast",
       "slots": [
         { "slot": "scope", "required": true, "only": ["national", "region", "favorites", "site_selected", "site_named"], "default": "national" },
