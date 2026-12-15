@@ -310,7 +310,14 @@ def _decision_lines(r: ToolResult) -> list[str]:
             out.append(f"{x['stack']} · {x['item']}: AI 사전 예측 — {when} {_pct(x['ratio_pct'])}(실측)이지만 모델이 60분 안 기준 90% 진입을 예측했습니다"
                        f"(진입 점수 {score}, 모델 참고){pred}{now_obs}")
             continue
-        out.append(f"{x['stack']} · {x['item']}: {x.get('stage_label') or x['stage']} — {x['rule']}. {when} 비율 {_pct(x['ratio_pct'])}(실측) · 60분 안 진입 점수 {score}(모델 참고){pred}{now_obs}")
+        # 12-15 A-8: 진입 점수는 90% 아래에서만 낸다 — 판정 때 이미 위험·초과면 그 부분을 빼고, 점수가 없으면 괄호를 겹치지 않는다
+        if x.get("stage") in ("위험", "초과"):
+            got = ""
+        elif str(score).startswith("예측 없음"):
+            got = f" · 60분 안 진입 점수 {score.replace('예측 없음', '없음', 1)}"
+        else:
+            got = f" · 60분 안 진입 점수 {score}(모델 참고)"
+        out.append(f"{x['stack']} · {x['item']}: {x.get('stage_label') or x['stage']} — {x['rule']}. {when} 비율 {_pct(x['ratio_pct'])}(실측){got}{pred}{now_obs}")
     if len(r.rows) > 8:
         out.append(f"(나머지 {len(r.rows) - 8}건은 표에)")
     models = ", ".join(s.get("model_ids") or []) or "없음"

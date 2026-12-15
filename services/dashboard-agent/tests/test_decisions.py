@@ -85,7 +85,7 @@ def test_site_lists_its_stacks_with_hold_reason_and_no_zero_fill(pgdb):
     hold = next(x for x in r.rows if x["stage"] == "판단 보류")
     assert hold["rule"].startswith("측정 상태 이상") and hold["ratio_pct"] is None and hold["prob_pct"] is None
     assert r.rows[-1]["stage"] == "판단 보류"  # 판단 보류는 맨 뒤
-    assert "진입 점수 예측 없음(" in render(r)
+    assert "진입 점수 없음(판단 보류" in render(r)  # 12-15 A-8: '예측 없음(…)(모델 참고)' 괄호 겹침을 없앴다
 
 
 def test_cause_shows_top3_as_candidates_and_keeps_unknown_feature_names(pgdb):
@@ -327,6 +327,18 @@ def test_decision_rows_carry_the_latest_measurement_and_say_previous_prediction(
     assert nox["score"] == "64%" and r.summary["n_previous"] >= 1
     labels = [c["label"] for c in r.columns]
     assert "판정 시점" in labels and "최신 실측 기준 대비" in labels and any("확률로 단정 못 함" in x for x in labels)
+
+
+def test_decision_line_drops_entry_score_for_stacks_already_at_risk_and_no_double_brackets():
+    """12-15 A-8: '초과 … 60분 안 진입 점수 예측 없음(이 판정에 모델 점수 없음)(모델 참고)' — 진입 점수는 90% 아래에서만 낸다."""
+    from app.tools.core import ToolResult
+
+    rows = [{"stack": "가 굴뚝 1", "item": "NOx", "stage": "초과", "stage_label": "초과", "rule": "지금 비율이 기준의 100% 이상", "rule_id": "current_exceed", "ratio_pct": 269.0,
+             "score": "예측 없음(이 판정에 모델 점수 없음)", "pred_pct": 310.0},
+            {"stack": "나 굴뚝 1", "item": "NOx", "stage": "정상", "stage_label": "정상", "rule": "기준의 70% 미만", "rule_id": "normal", "ratio_pct": 30.0, "score": "예측 없음(이 판정에 모델 점수 없음)"}]
+    text = render(ToolResult("decision_status", "ok", "t", [], rows, {"rules_version": "v2"}))
+    assert "가 굴뚝 1 · NOx: 초과 — 지금 비율이 기준의 100% 이상. 지금 비율 269%(실측) · 60분 뒤 예측 310%(모델)" in text and "진입 점수" not in text.split("\n")[0]
+    assert "나 굴뚝 1 · NOx: 정상 — 기준의 70% 미만. 지금 비율 30%(실측) · 60분 안 진입 점수 없음(이 판정에 모델 점수 없음)" in text and ")(모델 참고)" not in text
 
 
 def test_score_text_says_below_one_percent_and_no_prediction_with_a_reason():
