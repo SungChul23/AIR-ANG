@@ -58,7 +58,9 @@ _SYSTEM_FACTS = SYSTEM.replace(f"{STAGE_TEXT} {RANGE_WORDS}", "")
 _AI = ("AI 사전 예측(사용자가 말하는 AI 경고·사전 경고·AI 판정도 이것)은 NOx·SOx만, 판정 시각부터 60분 안에 기준의 90%(위험)에 들어설지만 본다. "
        "AI는 주의·경고 같은 단계를 매기지 않는다: 'AI 판정이 경고'처럼 단계를 붙이지 않고 AI 사전 예측 몇 곳으로 말하며, 행의 단계는 실측 규칙이 정한 것이다.")
 _AI_TOOLS = ("decision_status", "decision_history", "decision_check", "forecast")
-BACKGROUND = {**dict.fromkeys(("now_status", "data", "surge", "period_report", "events", "missing", "stages"), _MEASURE),
+# 12-15 H042: '수집 실패는 아니고'를 근거 없이 단정했다. 수집은 실패 없이 도는 구조라 빈 칸은 공개 API가 보내지 않은 것이다(사용자 확인)
+_MISSING = "빈 칸은 우리 수집이 실패한 것이 아니다: 수집은 실패 없이 돌고, 빈 칸은 공개 API(CleanSYS)가 그 칸의 값을 보내지 않은 것이다."
+BACKGROUND = {**dict.fromkeys(("now_status", "data", "surge", "period_report", "events", "stages"), _MEASURE), "missing": f"{_MEASURE} {_MISSING}",
               **dict.fromkeys(("decision_status", "decision_history", "decision_check", "forecast"), _AI), "needs_check": f"{_MEASURE} {_AI}",
               "explain": "말뜻만 적은 글이다. 물질의 성질이나 연기가 나는 까닭 같은 널리 알려진 상식은 덧붙여 답해도 된다. 어느 굴뚝의 값이 왜 그런지는 짐작하지 않는다. 벌금·처분·의무도 물었으면 doc_search_law로 이어서 찾는다."}
 
