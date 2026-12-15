@@ -1339,3 +1339,12 @@ def test_flow_ends_with_one_summary_line(pgdb, loop_on):
     assert last["stage"] == "요약" and last["detail"].startswith("Bedrock 2회 · 입력 20토큰(캐시 읽기 0) · 출력 10토큰 · 도구 1회 · ")
     assert "· 상태 ok · 약 $" in last["detail"] and len(out["trace"]["ms"]) == len(out["trace"]["steps"])
     assert sum(1 for x in out["trace"]["steps"] if x["stage"] == "요약") == 1
+
+
+def test_value_peak_time_column_is_a_time_not_a_concentration():
+    """12-15 팀 리뷰: if·else가 주석 안으로 들어가 value+peak_time 열이 '농도 가장 높던 시각'(단위 붙음)으로 나왔다."""
+    from app.tools.compose import _value_label
+
+    assert _value_label("value", "peak_time", "ppm") == ("가장 높던 시각", None)
+    assert _value_label("ratio", "peak_time", "ppm") == ("가장 높던 시각", None)
+    assert _value_label("value", "max", "ppm")[1] == "ppm" and _value_label("value", "max", "ppm")[0].startswith("농도 ")

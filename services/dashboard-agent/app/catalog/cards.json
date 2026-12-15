@@ -200,7 +200,7 @@
     },
     {
       "id": "forecast", "category": "check", "title": "AI 사전 예측", "job": "아직 위험(기준의 90%) 아래인데 AI가 60분 안에 위험에 들어설 것으로 예측한 굴뚝(진입 점수 높은 순), 그리고 지금 위험(90~100%)인데 60분 뒤 초과로 예측된 굴뚝",
-      "note": "이미 초과인 굴뚝은 뺍니다. 진입 점수는 모델 참고값이며 확률로 단정하지 않습니다. 곧 초과 예측은 모델의 60분 뒤 예측 비율로 고른 것이라 점수가 없고 규칙 단계도 아닙니다.",
+      "note": "이미 초과인 굴뚝은 뺍니다. 진입 점수는 모델 참고값이며 확률로 단정하지 않습니다. 곧 초과 예측은 AI 회귀 모델이 예상한 60분 뒤 비율로 고른 것입니다. 회귀 예상은 참고값이며 단계 판정에는 쓰지 않습니다(진입 점수도 없음).",
       "output": "table", "readiness": "ready", "engine": "db", "tool": "forecast",
       "slots": [
         { "slot": "scope", "required": true, "only": ["national", "region", "favorites", "site_selected", "site_named"], "default": "national" },

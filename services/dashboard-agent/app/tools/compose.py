@@ -360,7 +360,7 @@ def _value_label(metric: str, agg: str, unit: str) -> tuple[str, str | None]:
     if metric == "ratio":
         return (f"기준 대비 {AGG_LABEL.get(agg, agg)}", "%") if agg != "peak_time" else ("가장 높던 시각", None)
     if metric == "value":
-        return (f"농도 {AGG_LABEL.get(agg, agg)}", unit)  # 값은 농도다: '측정값'이면 배출량을 물어도 어긋남이 안 보였다(12-15 R44) if agg != "peak_time" else ("가장 높던 시각", None)
+        return (f"농도 {AGG_LABEL.get(agg, agg)}", unit) if agg != "peak_time" else ("가장 높던 시각", None)  # 값은 농도다: '측정값'이면 배출량을 물어도 어긋남이 안 보였다(12-15 R44)
     if metric == "exceed":
         return {"any": ("초과한 굴뚝 수", None), "count": ("초과 칸 수", "칸"), "longest": ("가장 오래 이어진 초과", "칸"), "new": ("새로 넘은 굴뚝·물질 수", None)}.get(agg, ("초과 칸 수", "칸"))
     if metric == "empty":
