@@ -315,7 +315,7 @@ def _asof(ctx: Ctx) -> datetime | None:
 def _card_attention(ctx: Ctx, a: dict, scope: Scope) -> ToolResult:
     cond = str(a.get("condition") or "exceed")
     if cond not in ("exceed", "near"):  # 경고·주의 같은 단계는 AI 판정(forecast)이다(spec 324)
-        raise PlanError("이 목록은 측정값 기준(초과·근접)만 봅니다. 주의·경고 같은 판정 단계는 'AI 판정 목록'에서 볼 수 있습니다.")
+        raise PlanError("이 목록은 측정값 기준(초과·근접)만 봅니다. 주의·경고 같은 판정 단계는 'AI 판정 상태'(굴뚝·사업장 하나)에서, 곧 위험해질 곳은 'AI 사전 예측'에서 볼 수 있습니다.")
     return q.list_by_condition(ctx.db, scope, _item(a), _period(ctx, a, "today"), cond, float(a.get("threshold") or 90), _asof(ctx))
 
 
@@ -381,7 +381,7 @@ def _card_limit_status(ctx: Ctx, a: dict, scope: Scope) -> ToolResult:
         period = _period(ctx, a, "today")
     cond = str(a.get("condition") or "exceed")
     if cond not in ("exceed", "near"):
-        raise PlanError("이 목록은 측정값 기준(초과·근접)만 봅니다. 주의·경고 같은 판정 단계는 'AI 판정 목록'에서 볼 수 있습니다.")
+        raise PlanError("이 목록은 측정값 기준(초과·근접)만 봅니다. 주의·경고 같은 판정 단계는 'AI 판정 상태'(굴뚝·사업장 하나)에서, 곧 위험해질 곳은 'AI 사전 예측'에서 볼 수 있습니다.")
     return limit_status(ctx.db, scope, _item(a), period, look, cond, float(a["threshold"]) if a.get("threshold") else None, as_of, at_least=bool(a.get("at_least")),
                         grade=str(a["grade"]) if a.get("grade") else None, or_above=bool(a.get("or_above")))
 

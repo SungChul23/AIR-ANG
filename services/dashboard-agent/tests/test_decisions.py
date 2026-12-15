@@ -187,9 +187,10 @@ def test_normal_decision_leads_to_trend(pgdb):
 
 
 def test_forecast_card_leads_to_cause_of_the_first(pgdb):
-    _seed(pgdb)
+    _seed(pgdb, rows=V2_ROWS)  # 12-15: 카드는 AI 사전 예측(위험 진입 예측)만, 이미 초과한 곳은 빼고 진입 점수 높은 순
     res, nxt = _next(pgdb, "forecast", {"scope": "national", "pollutant": "nox"})
-    assert res.rows[0]["stack"] == "사아정유 굴뚝 1" and nxt["plan"]["card"] == "alert_cause" and nxt["plan"]["args"]["target"] == "S4:1"
+    assert res.summary.get("entry") and all(x["stage_label"] == "AI 사전 예측" for x in res.rows)
+    assert res.rows[0]["stack"] == "가나에너지(주) 굴뚝 1" and nxt["plan"]["card"] == "alert_cause" and nxt["plan"]["args"]["target"] == "S1:1"
 
 
 # ── 자유 입력(모델 도구, 2026-12-04 연결) ───────────────────────

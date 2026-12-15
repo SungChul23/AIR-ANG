@@ -117,7 +117,7 @@ class TestCards:
 
     def test_attention_is_measured_only_and_points_stage_words_to_forecast(self, pgdb):
         r = run(pgdb, "attention", {"scope": "national", "pollutant": "nox", "condition": "warning", "period": "today"})
-        assert r.status == "error" and "AI 판정 목록" in r.notices[0]  # 단계(주의·경고)는 판정 도구(spec 324)
+        assert r.status == "error" and "AI 사전 예측" in r.notices[0]  # 단계(주의·경고)는 판정 도구(spec 324)
 
     def test_rank_defaults(self, pgdb):
         r = run(pgdb, "rank", {"scope": "national", "pollutant": "nox", "period": "yesterday", "measure": "max", "direction": "high", "top_n": 2})
