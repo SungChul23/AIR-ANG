@@ -297,7 +297,7 @@ def compose(db: Db, scope: Scope, items: list[str], period: Period, as_of: datet
 
 def spans(rows: list[dict]) -> list[str]:
     """시간 흐름에서 초과가 든 칸이 이어진 구간. 사이에 초과 없는 칸이나 값 없는 칸이 있으면 끊는다(12-10: 중간에 내려온 밤을 '계속 초과'라고 했다).
-    평균의 흐름이면 구간마다 평균의 범위도 적는다(모델이 여러 칸에서 최저를 잘못 골랐다)."""
+    평균의 흐름이면 구간마다 평균의 범위와 그 구간에서 가장 높은 칸을 적는다(모델이 여러 칸에서 최저를 잘못 골랐다)."""
     if any(not hasattr(r["g0"], "hour") and len(str(r["g0"])) < 16 for r in rows):  # 날짜별·시간대별은 그 이름 그대로
         return [str(r["g0"]) for r in rows if r.get("n_over")]
     ts = [r["g0"] if isinstance(r["g0"], datetime) else datetime.fromisoformat(str(r["g0"])) for r in rows]
@@ -313,7 +313,8 @@ def spans(rows: list[dict]) -> list[str]:
     out, f = [], "%m-%d %H시"
     for a, b in runs:
         vs = [r["v"] for r in rows[a : b + 1] if isinstance(r.get("v"), (int, float)) and "top" in r]
-        rng = f"(평균 {min(vs):.1f}" + (f"–{max(vs):.1f}" if max(vs) > min(vs) else "") + "%)" if vs else ""
+        tops = [r["top"] for r in rows[a : b + 1] if isinstance(r.get("top"), (int, float))]  # 12-15: 평균만 적으니 '초과 구간 70.3%'로 읽었다 — 구간 안 가장 높은 칸도 적는다
+        rng = (f"(평균 {min(vs):.1f}" + (f"–{max(vs):.1f}" if max(vs) > min(vs) else "") + "%" + (f", 가장 높은 칸 {max(tops):.1f}%" if tops else "") + ")") if vs else ""
         out.append(f"{ts[a]:{f}}" + (f"–{ts[b]:{f}}" if b > a else "") + rng)
     return out
 

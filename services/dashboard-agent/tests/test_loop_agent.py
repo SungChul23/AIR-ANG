@@ -956,6 +956,15 @@ def test_trend_names_the_spans_that_were_over():
     assert len(said) == 1 and "12-10 00시, 12-10 02시–12-10 03시, 12-10 05시뿐" in said[0] and "264.8%" in said[0]
 
 
+def test_average_span_also_names_its_highest_cell():
+    """12-15 브리핑: '초과가 든 구간은 12-03 00시(평균 70.3%)'를 '초과 구간 70.3%'로 읽었다 — 구간 안 가장 높은 칸을 함께 적는다."""
+    from app.tools.compose import spans
+
+    rows = [{"g0": "2026-12-03T00:00", "v": 70.3, "top": 192.0, "n_over": 1}, {"g0": "2026-12-03T06:00", "v": 40.0, "top": 60.0, "n_over": 0},
+            {"g0": "2026-12-04T18:00", "v": 61.9, "top": 130.0, "n_over": 2}, {"g0": "2026-12-05T00:00", "v": 63.0, "top": 140.5, "n_over": 1}]
+    assert spans(rows) == ["12-03 00시(평균 70.3%, 가장 높은 칸 192.0%)", "12-04 18시–12-05 00시(평균 61.9–63.0%, 가장 높은 칸 140.5%)"]
+
+
 def test_average_concentration_has_its_own_ratio(pgdb):
     r = call(pgdb, *one("data_query", metric="avg_value", item="nox", period="today"))
     avg = {x["stack_key"]: x["v"] for x in call(pgdb, *one("data_query", metric="avg_ratio", item="nox", period="today")).rows}
