@@ -14,7 +14,7 @@ from app.tools.core import STAGE_TEXT
 
 def _fixed() -> dict[str, str]:
     """모델에게 매번 가는 고정 글을 자리별로."""
-    out = {"SYSTEM": loop_agent.SYSTEM, "배경.AI": loop_agent._AI, "배경.결측": loop_agent.BACKGROUND["missing"]}  # 배경: 그 도구 결과와 함께 가는 정의
+    out = {"SYSTEM": loop_agent.SYSTEM, "배경.AI": loop_agent._AI, "배경.결측": loop_agent._MISSING, "배경.측정": loop_agent._MEASURE}  # 배경: 그 도구 결과와 함께 가는 정의
     for s in loop_tools.tool_specs():
         t = s["toolSpec"]
         out[t["name"]] = t["description"]
@@ -25,6 +25,7 @@ def _fixed() -> dict[str, str]:
 
 
 DEFS = [
+    ("한 칸은 30분 평균", "배경.측정", "측정값 한 칸은 이미 30분 평균으로 받아온 값이다", "12-15 H016: 지금 값만 보고 '30분 평균은 제공하지 않는다'고 반대로 답했다"),
     ("빈 칸은 수집 실패가 아니다", "배경.결측", "공개 API(CleanSYS)가 그 칸의 값을 보내지 않은 것", "12-15 H042: '수집 실패는 아니고'를 근거 없이 단정. 수집은 실패 없이 도는 구조(사용자 확인)"),
     ("쓴 글은 그대로 보인다", "SYSTEM", "쓴 글은 그대로 사용자에게 보인다: 생각·계획('확인하겠습니다')은 쓰지 않고, 더 볼 것이 있으면 글 없이 도구를 부른다", "12-15 R21: '결과를 보니 … 전체 개수를 확인하겠습니다'가 답에 섞였다(실측 625건 중 3건, 도구를 뺀 마지막 호출에서도 1건)"),
     ("단계 범위", "SYSTEM", STAGE_TEXT, "12-14 11회차: 단계 뜻이 고정 글에 없어 '초과'에 넓어 보이는 '위험 이상'을 골랐다. 12-15 범위는 기본 지식 한 곳으로"),
