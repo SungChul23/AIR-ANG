@@ -56,6 +56,7 @@ _MEASURE = ("기준 대비 %는 그 굴뚝의 허용기준에 댄 값이다(굴�
 _SYSTEM_FACTS = SYSTEM.replace(f"{STAGE_TEXT} {RANGE_WORDS}", "")
 _AI = ("AI 사전 예측(사용자가 말하는 AI 경고·사전 경고·AI 판정도 이것)은 NOx·SOx만, 판정 시각부터 60분 안에 기준의 90%(위험)에 들어설지만 본다. "
        "AI는 주의·경고 같은 단계를 매기지 않는다: 'AI 판정이 경고'처럼 단계를 붙이지 않고 AI 사전 예측 몇 곳으로 말하며, 행의 단계는 실측 규칙이 정한 것이다.")
+_AI_TOOLS = ("decision_status", "decision_history", "decision_check", "forecast")
 BACKGROUND = {**dict.fromkeys(("now_status", "data", "surge", "period_report", "events", "missing", "stages"), _MEASURE),
               **dict.fromkeys(("decision_status", "decision_history", "decision_check", "forecast"), _AI), "needs_check": f"{_MEASURE} {_AI}",
               "explain": "말뜻만 적은 글이다. 물질의 성질이나 연기가 나는 까닭 같은 널리 알려진 상식은 덧붙여 답해도 된다. 어느 굴뚝의 값이 왜 그런지는 짐작하지 않는다. 벌금·처분·의무도 물었으면 doc_search_law로 이어서 찾는다."}
@@ -180,7 +181,7 @@ def labeled_rows(d: dict[str, Any], n: int = SHOW_ROWS) -> list[dict[str, Any]]:
     if not cols:
         return rows
     name = {c["key"]: c["label"] + (f"({c['unit']})" if c.get("unit") else "") for c in cols}
-    return [{name[k]: v for k, v in r.items() if k in name} for r in rows]
+    return [{name[c["key"]]: r[c["key"]] for c in cols if c["key"] in r} for r in rows]  # 표의 열 순서대로(같은 값 칸은 앞 칸을 남긴다)
 
 
 def _names(xs: list[str], n: int = 15, unit: str = "곳") -> str:
@@ -299,7 +300,21 @@ def _law_found(r: Any) -> bool:
 def _for_model(res: Any, text: str, must: list[str] | None = None) -> str:
     d = res.to_dict()
     rows, total = labeled_rows(d), int((d.get("summary") or {}).get("n_rows_total") or len(d.get("rows") or []))
+    same: dict[str, Any] = {}
+    if d.get("tool") in _AI_TOOLS and rows:  # 12-15 R30: 예측 행마다 같은 값 4칸·같은 % 두 칸이 정의를 묻고, '최신 실측 단계: 경고'로 걸러 'AI 판정 경고'를 셌다
+        rows = [{k: v for k, v in r.items() if k != "최신 실측 단계"} for r in rows] if d["tool"] == "forecast" else rows
+        keys = list(rows[0])
+        for k in keys:
+            if len(rows) > 1 and all(k in r and r[k] == rows[0][k] for r in rows):  # 모든 행이 같은 값: 한 번만
+                same[k] = rows[0][k]
+        for i, k in enumerate(keys):  # 모든 행에서 앞 칸과 같은 값인 칸은 뺀다(판정 때 비율 = 최신 실측 기준 대비)
+            if k not in same and any(j < i and all(r.get(k) == r.get(x) for r in rows) for j, x in enumerate(keys) if x not in same):
+                same.setdefault("_dup", []).append(k)
+        drop = set(same) | set(same.pop("_dup", []))
+        rows = [{k: v for k, v in r.items() if k not in drop} for r in rows]
     body = {"status": d["status"], "background": BACKGROUND.get(d.get("tool") or ""), "answer": LEAD.get(d.get("tool") or "", "") + text, "rows": rows, "n_rows": total}
+    if same:
+        body["모든 행에 같은 값"] = same
     meta = d.get("meta") or {}
     if d.get("title"):  # 찾은 대상의 정식 이름(12-15 R10: 빈 결과에 찾은 곳이 없어 '이름을 확인해 달라'고 했다)
         body["title"] = d["title"]
@@ -307,7 +322,7 @@ def _for_model(res: Any, text: str, must: list[str] | None = None) -> str:
     sm = d.get("summary") or {}
     if counts := {k: sm[v] for k, v in (("조건에 맞는 굴뚝 수", "n_hit_stacks"), ("조건에 맞는 사업장 수", "n_hit_sites"), ("조회한 굴뚝 수", "n_stacks"), ("사업장 수", "n_sites"),
                                                   ("단계별 굴뚝 수(전체)", "stage_counts"), ("60분 안 위험 진입을 예측한 곳", "n_ai_warn"), ("전체 결측률(%)", "missing_rate"), ("측정 상태별 굴뚝 수(한 굴뚝이 여러 상태에 들 수 있음)", "by_reason")) if sm.get(v) is not None}:
-        if (n_hit := int(sm.get("n_hit_stacks") or 0)) > 5:  # 앞 5곳만 적게 하므로(WRITE_NOW) 그 밖의 수도 준다. 모델이 빼면 결과에 없는 숫자가 된다
+        if (n_hit := int(sm.get("n_hit_stacks") or 0)) > 5 and not sm.get("n_places"):  # 장소별 수 표에는 '앞 5곳'이 없다(12-15)  # 앞 5곳만 적게 하므로(WRITE_NOW) 그 밖의 수도 준다. 모델이 빼면 결과에 없는 숫자가 된다
             counts["조건에 맞는데 앞 5곳 밖인 굴뚝 수"] = n_hit - 5  # '나머지'라 부르지 않는다: 조건에 들지 않은 곳과 헷갈렸다(12-15 R21)
         if sm.get("not_hit"):
             counts["조건에 들지 않은 굴뚝 수(조건에 맞는 수에 들지 않음)"] = sm["not_hit"]

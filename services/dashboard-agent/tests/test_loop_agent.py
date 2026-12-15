@@ -97,6 +97,7 @@ def test_calls_map_to_existing_queries():
     ("data_query", {"metric": "max_ratio", "limit": 100}, "1~40"),
     ("data_query", {"metric": "max_ratio", "period": "week", "date_from": "2026-11-10"}, "하나만"),
     ("ai_prediction", {"item": "dust"}, "nox, sox"),
+    ("data_query", {"metric": "latest_ratio", "stage": "초과", "by": "sido"}, "stage_count에 같은 stage·by"),  # 묶음마다 최고 한 줄이라 곳 수가 없다(12-15 R22)
 ])
 def test_bad_fields_come_back_with_the_reason(name, a, why):
     with pytest.raises(loop_tools.BadCall, match=why):
@@ -494,6 +495,26 @@ def test_not_stage_is_below_where_that_stage_starts(pgdb):
     assert one("data_query", metric="latest_ratio", not_stage="위험")[1]["below"] == 90
     never = ask_data(pgdb, metric="max_ratio", not_stage="초과", period="today")
     assert never.summary == ask_data(pgdb, metric="max_ratio", below_pct=100, period="today").summary
+
+
+def test_prediction_rows_carry_no_measured_stage_and_say_shared_values_once():
+    """12-15 R30: 예측 행의 '최신 실측 단계: 경고'로 걸러 'AI 판정 경고 8곳'을 셌다. 행마다 같은 값·같은 % 두 칸은 한 번만."""
+    from app.tools.core import ToolResult
+    from app.tools.queries_ml import AI_COLS
+    from app.tools.core import col
+
+    cols = [col("rank", "순위"), col("stack", "굴뚝"), col("ratio_pct", "판정 때 비율(실측)", "%"), *AI_COLS]
+    rows = [{"rank": i, "stack": f"가나 굴뚝 {i}", "ratio_pct": p, "obs_ratio_pct": p, "obs_grade": g, "decided_at": "2026-12-10T09:00"}
+            for i, (p, g) in enumerate([(89.3, "경고"), (79.6, "주의")], 1)]
+    body = json.loads(loop_agent._for_model(ToolResult("forecast", "ok", "곧 넘을 곳", cols, rows), ""))
+    assert all("최신 실측 단계" not in r and "최신 실측 기준 대비(%)" not in r and "판정 시각" not in r for r in body["rows"])
+    assert [r["판정 때 비율(실측)(%)"] for r in body["rows"]] == [89.3, 79.6] and body["모든 행에 같은 값"] == {"판정 시각": "2026-12-10T09:00"}
+
+
+def test_counts_by_place_have_no_first_five(pgdb):
+    """12-15: 장소별 수 표에 굴뚝 목록용 '앞 5곳 밖' 수가 붙었다."""
+    r = ask_data(pgdb, metric="stage_count", by="sido")
+    assert "조건에 맞는데 앞 5곳 밖인 굴뚝 수" not in json.loads(loop_agent._for_model(r, "")).get("counts", {})
 
 
 def test_stacks_outside_the_condition_are_counted_apart(pgdb):

@@ -107,7 +107,7 @@ TOOLS: list[tuple[str, str, dict[str, Any], list[str]]] = [
       "target": _TARGET, "name_contains": _NAMES, "region": _REGION, "favorites": _FAV, "item": _ITEM, "period": _PERIOD, "date_from": _FROM, "date_to": _TO,
       "time_from": _s("시작 시각 HH:MM."), "time_to": _s("끝 시각. 시각 하나('어제 오후 3시')면 time_from과 같게 쓴다."),
       "last_hours": {"type": "integer", "minimum": 1, "maximum": 168, "description": "최근 몇 시간(3일이면 72)."},
-      "by": _s("묶는 단위. 비우면 굴뚝별. site는 사업장을 물었을 때. time=시간 흐름(추이), hour_of_day=0~23시별. 장소로 묶은 행은 묶음·물질마다 가장 높은 굴뚝 하나다(묶음마다 단계별 몇 곳인지는 stage_count).", BY),
+      "by": _s("묶는 단위. 비우면 굴뚝별. site는 사업장을 물었을 때. time=시간 흐름(추이), hour_of_day=0~23시별.", BY),
       "stage": _s("이 단계인 곳만. ratio 지표·events·surge에 쓴다. "
                     "'초과·기준 넘은'은 초과(위험 이상이 아니다), '경고 이상'은 경고 이상. 정상=지금 재는 물질이 모두 정상(latest_ratio에만). 값 없음=그때 정상 값이 하나도 없는 굴뚝(빈 칸의 횟수·이유는 missing).", STAGES),
       "not_stage": _s("이 단계에 닿지 않은 곳만(그 단계가 시작하는 % 미만). latest_ratio면 지금, max_ratio면 기간 내내.", NOT_STAGES),
@@ -272,6 +272,10 @@ def _fit(a: dict[str, Any]) -> None:
         a["below_pct"] = dict(GRADES)[a.pop("not_stage")]
     if a["metric"] == "stage_count" and not a.get("at_time") and (a.get("period") not in (None, "latest") or _when(a).keys() - {"period"}):  # today를 말없이 지금으로 바꾸지 않는다(12-14 R21). stage가 있어 latest_ratio로 바꾸기 전에 본다: 거절 글이 모델이 보낸 지표를 말하게(12-14 X1)
         raise BadCall("stage_count는 지금 한 칸(또는 시각 하나)의 단계별 굴뚝 수라 기간을 받지 않는다. 기간 중 단계에 든 횟수는 events, '한 번도·한 번이라도'는 max_ratio를 쓴다.")
+    if (a["metric"] == "latest_ratio" and a.get("stage") not in (None, "정상", "값 없음") and a.get("by") in ("site", "sido", "sigungu")
+            and not a.get("compare_to")):  # 묶음마다 최고 굴뚝 한 줄이라 곳 수가 없다(12-15 R22: 행 수를 '13개 시·도'로, 잰 굴뚝 수를 '224곳'으로 셌다)
+        raise BadCall("latest_ratio를 장소로 묶고 stage를 걸면 묶음·물질마다 가장 높은 굴뚝 한 줄만 나와 곳 수가 없다. "
+                      "장소마다 그 단계인 곳이 몇 곳인지는 stage_count에 같은 stage·by를 쓴다. 단계별 수를 모두 보려면 stage를 비운다.")
     then = [k for k in ("compare_at_least_pct", "compare_below_pct") if a.get(k) is not None]
     if a.get("stage") and a["metric"] in ("latest_ratio", "stage_count"):  # 지금 그 단계인 곳: 견주면 두 시점의 단계별 수(그때 조건을 걸면 목록), 장소로 묶은 수는 장소별 수, 아니면 목록(수도 함께)
         a["metric"] = "stage_count" if a.get("compare_to") and not then or a["metric"] == "stage_count" and a.get("by") in ("site", "sido", "sigungu") else "latest_ratio"
