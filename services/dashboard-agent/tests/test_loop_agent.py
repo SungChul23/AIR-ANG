@@ -578,6 +578,22 @@ def test_long_answer_is_never_sent_cut(pgdb, loop_on):
     assert one_line and "끊긴" not in one_line  # 온전한 줄이 없으면 코드 문장
 
 
+def test_one_place_is_not_split_by_item(pgdb, loop_on):
+    """12-15 R34: '지금 상태 어때?'를 먼지·NOx·SOx로 나눠 불러 HCl이 빠졌다. 같은 곳을 물질별로 나누면 되돌려 item을 비우게 한다."""
+    t = "가나에너지 1번 굴뚝"
+    bd = Fake([_tu("data_status", target=t, item="nox"), _tu("data_status", target=t, item="sox")], [_tu("data_status", target=t)], [{"text": "표와 같습니다."}])
+    out = _run(pgdb, bd, "가나에너지 1번 굴뚝 지금 상태 어때?")
+    assert len(out["results"]) == 1 and loop_agent.SPLIT_ITEMS in json.dumps(bd.seen[1]["messages"], ensure_ascii=False)
+    two = Fake([_tu("data_status", target=t, item="nox"), _tu("data_status", target="가나에너지 2번 굴뚝", item="nox")], [{"text": "표와 같습니다."}])
+    assert len(_run(pgdb, two, "두 굴뚝 NOx")["results"]) == 2  # 다른 곳이면 그대로
+
+
+def test_tomorrows_date_is_a_known_fact(pgdb, loop_on):
+    """12-15 R29: '내일(날짜)은 예측할 수 없다'의 날짜를 지어낸 숫자로 보고 다시 쓰게 해 그 안내가 빠졌다."""
+    out = _run(pgdb, Fake([_tu("ai_prediction")], [{"text": "내일(2026-11-13) 예측은 볼 수 없습니다."}]), "내일 NOx 예측해줘")
+    assert "2026-11-13" in out["text"]
+
+
 def test_cut_tool_call_is_not_run(pgdb, loop_on):
     out = _run(pgdb, Fake(Cut(q := _tu("data_query", metric="events")), [q], [{"text": "표와 같습니다."}]), "오늘 넘은 곳")
     assert len(out["results"]) == 1 and out["text"] == "표와 같습니다."

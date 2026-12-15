@@ -27,6 +27,7 @@ from app.tools.core import STAGE_TEXT
 RANGE_WORDS = "'N% 이상·이하'는 그 %를 경계로 한 범위다(90% 이상은 위험 단계가 아니라 90%부터 초과까지). 단계 이름 뒤의 '이상'은 그 단계부터 초과까지다."
 
 MAX_TURNS = 4  # 모델 호출
+SPLIT_ITEMS = "같은 곳의 data_status를 물질별로 나눠 부르지 않는다. 물은 물질이 여럿이거나 정하지 않았으면 item을 비워 한 번 부른다(재는 물질을 모두 본다)."
 MAX_TOOLS = 8  # 도구 실행
 SHOW_ROWS = 40  # 화면 표와 모델이 보는 행 수(같게 둔다)
 HISTORY = 30  # 모델에게 넘기는 직전 대화 턴(최대)
@@ -506,7 +507,10 @@ def _run(*, g_text: str, inp: Any, out: dict[str, Any], tr: Any, led: Any, db: A
     guide = "\n".join(t["toolSpec"]["description"] for t in tools)
     done: list[Any] = []
     past_text = [c["text"] for m in past for c in m["content"] if "text" in c]
-    facts: list[str] = [when, g_text, _SYSTEM_FACTS, *past_text[-6:]]  # 최근 세 턴의 값은 '아까보다'처럼 다시 말할 수 있다
+    from datetime import timedelta
+
+    days = " ".join(f"{now + timedelta(days=k):%Y-%m-%d}" for k in (-1, 1))  # 어제·내일 날짜는 달력 사실(12-15 R29: '내일(2026-12-11)'을 지어낸 숫자로 보고 다시 쓰게 해 '내일은 못 본다'가 빠졌다)
+    facts: list[str] = [when, days, g_text, _SYSTEM_FACTS, *past_text[-6:]]  # 최근 세 턴의 값은 '아까보다'처럼 다시 말할 수 있다
     errors: list[str] = []  # 조회하지 못한 이유(마지막까지 결과가 없으면 이것이 답이다)
     redo: list[dict[str, Any]] = []  # 다시 쓰게 한 글과 그 이유
     todo: set[str] = set()  # 질문이 함께 물은 것(ASKED)과 그중 조회한 것
@@ -670,7 +674,17 @@ def _run(*, g_text: str, inp: Any, out: dict[str, Any], tr: Any, led: Any, db: A
         messages.append({"role": "assistant", "content": parts})
         results, redo = [], []
         todo |= {k for x in uses if isinstance(v := (x.get("input") or {}).get("asked"), list) for k in v if k in ASKED}
+        items: dict[str, set[str]] = {}  # 같은 곳에 서로 다른 물질을 따로 건 부름(같은 물질 되풀이는 아님)
+        for x in uses:
+            if x["name"] == "data_status" and (t := str((x.get("input") or {}).get("target") or "")) and (it := (x.get("input") or {}).get("item")):
+                items.setdefault(t, set()).add(str(it))
+        split = {t for t, v in items.items() if len(v) > 1}
         for i, x in enumerate(uses):
+            if x["name"] == "data_status" and (x.get("input") or {}).get("target") in split:  # 같은 곳을 물질별로 나눠 부르면 재는 물질이 빠진다(12-15 R34: 먼지·NOx·SOx로 나눠 HCl이 빠짐)
+                tr.add("code", "칸 검사", f"data_status: {SPLIT_ITEMS}")
+                refused.add(_what(x)[0])
+                results.append(_reply(x, SPLIT_ITEMS, error=True))
+                continue
             if x["name"] == "no_lookup" and not _asks_target(x):
                 results.append(_reply(x, "조회하지 않은 숫자가 있거나 message가 비었다. 해당하는 조회 도구를 부른다." if len(uses) == 1 else "다른 도구와 함께 쓰지 않는다. 조회 결과로 답한다.", error=True))
                 continue
