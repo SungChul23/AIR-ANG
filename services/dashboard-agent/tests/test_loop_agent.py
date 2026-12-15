@@ -75,7 +75,8 @@ def test_calls_map_to_existing_queries():
     ("data_query", {"metric": "latest_ratio", "by": "time"}, "avg_ratio"),
     ("data_query", {"metric": "stage_count", "at_least_pct": 80}, "latest_ratio"),
     ("data_query", {"metric": "max_ratio", "stage": "경고", "compare_to": "yesterday"}, "events"),
-    ("data_query", {"metric": "events", "stage": "정상"}, "max_ratio"),
+    ("data_query", {"metric": "events", "stage": "정상"}, "below_pct"),
+    ("data_query", {"metric": "max_ratio", "stage": "정상", "period": "yesterday"}, "below_pct=그 단계가 시작하는 %"),  # '기간 내내 X 미만'은 below_pct 하나로만(12-15 R21)
     ("data_query", {"metric": "latest_value", "last_hours": 24}, "by=time"),
     ("data_query", {"metric": "latest_ratio", "period": "yesterday"}, "한 칸|시각 하나"),
     ("data_query", {"metric": "latest_ratio", "stage": "정상", "period": "today"}, "max_ratio"),  # 기간을 말없이 지금 한 칸으로 바꾸지 않는다(12-14 R21)
@@ -334,7 +335,7 @@ def test_every_metric_runs_for_every_grouping_it_allows(pgdb):
 def test_facts_reach_the_model_through_the_fields(pgdb):
     assert one("data_query", metric="events", stage="경고", last_hours=12)[1] == {"scope": "national", "items": list(ALL_ITEMS), "last_hours": 12, "grade": "경고", "or_above": False}
     assert one("data_query", metric="latest_ratio", stage="정상") == ("stages", {"scope": "national", "items": list(ALL_ITEMS), "period": "latest", "grade": "정상"})
-    assert one("data_query", metric="max_ratio", stage="정상", period="yesterday")[1]["below"] == 70
+    assert one("data_query", metric="max_ratio", below_pct=70, period="yesterday")[1]["below"] == 70
     assert one("data_query", metric="max_ratio", period="yesterday", time_from="15:00", time_to="15:00")[1]["at_time"] == "15:00"
     assert one("data_query", metric="missing", missing_reason="미수신", name_contains="가나")[1] == {"scope": "sites_named", "name": "가나", "items": list(ALL_ITEMS), "empty_reason": "no_signal"}
     assert one("data_info", about="list", region="경기도", min_stacks=2) == ("place_list", {"scope": "region", "region": "경기도", "min_stacks": 2})

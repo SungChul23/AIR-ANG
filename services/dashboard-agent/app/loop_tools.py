@@ -108,7 +108,7 @@ TOOLS: list[tuple[str, str, dict[str, Any], list[str]]] = [
       "last_hours": {"type": "integer", "minimum": 1, "maximum": 168, "description": "최근 몇 시간(3일이면 72)."},
       "by": _s("묶는 단위. 비우면 굴뚝별. site는 사업장을 물었을 때. time=시간 흐름(추이), hour_of_day=0~23시별.", BY),
       "stage": _s(f"이 단계인 곳만. ratio 지표·events·surge에 쓴다. {STAGE_TEXT} 'X 이상'은 X부터 초과까지 모두다. "
-                    "'초과·기준 넘은'은 초과(위험 이상이 아니다), '경고 이상'은 경고 이상. 정상=재는 물질이 모두 정상. 값 없음=그때 정상 값이 하나도 없는 굴뚝(빈 칸의 횟수·이유는 missing).", STAGES),
+                    "'초과·기준 넘은'은 초과(위험 이상이 아니다), '경고 이상'은 경고 이상. 정상=지금 재는 물질이 모두 정상(latest_ratio에만). 값 없음=그때 정상 값이 하나도 없는 굴뚝(빈 칸의 횟수·이유는 missing).", STAGES),
       "at_least_pct": {"type": "number", "description": "기준 대비 이 % 이상. 숫자를 말했을 때만."},
       "below_pct": {"type": "number", "description": "기준 대비 이 % 미만."},
       "order_by": _s("events·missing의 순서. times=횟수, total=칸 수, longest=가장 긴 구간.", ORDER),
@@ -275,8 +275,10 @@ def _fit(a: dict[str, Any]) -> None:
         raise BadCall(f"{'·'.join(cond)}는 ratio 지표와 events에만 쓴다(stage는 surge에도). 지금 그 단계인 곳의 수와 목록은 latest_ratio에 stage를 쓴다.")
     if a.get("stage") and (len(cond) > 1 or m == "lowest_ratio"):
         raise BadCall("stage는 at_least_pct·below_pct나 lowest_ratio와 함께 쓰지 않는다.")
+    if a.get("stage") == "정상" and m not in ("latest_ratio", "stage_count"):  # '기간 내내 X 미만'은 below_pct 하나로만(12-15 R21: '정상+max' 길이 따로 있어 '초과 안 함'을 70%로 옮겼다)
+        raise BadCall("정상은 지금(latest_ratio)에만 쓴다. 기간 내내 어떤 단계 미만이던 곳은 max_ratio에 below_pct=그 단계가 시작하는 %를 쓴다.")
     if a.get("stage") in ("정상", "값 없음") and (m not in ("latest_ratio", "max_ratio", "stage_count") or by not in ("", "stack")):
-        raise BadCall("정상·값 없음은 latest_ratio(지금)나 max_ratio(기간 내내)로 굴뚝 목록을 볼 때만 쓴다.")
+        raise BadCall("정상·값 없음은 굴뚝 목록으로만 본다(by는 비우거나 stack). 정상은 latest_ratio, 값 없음은 latest_ratio(지금)나 max_ratio(기간 내내)에 쓴다.")
     if then and (not a.get("compare_to") or m not in ("latest_ratio", "avg_ratio", "max_ratio", "lowest_ratio") or by not in ("", "stack")):
         raise BadCall(f"{'·'.join(then)}는 compare_to와 ratio 지표로 굴뚝 목록을 볼 때만 쓴다.")
     if then and len(then) == 2 and a["compare_below_pct"] <= a["compare_at_least_pct"]:
@@ -354,7 +356,7 @@ def _data_query(a: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
     below, stage = a.get("below_pct"), a.get("stage")
     if by in ("", "stack") and not a.get("compare_to") and a["metric"] in ("latest_ratio", "max_ratio") and (stage in ("정상", "값 없음") or stage in ("주의", "경고", "위험") and agg == "latest" or below is not None and a.get("at_least_pct") is None):
         # 굴뚝 하나를 재는 물질 전체로 본다(stage_count와 같은 수): 정상(모두 정상) · 값 없음 · 단계 하나 · 내내 몇 % 미만
-        pick = {"below": below if below is not None else 70} if below is not None or stage == "정상" and agg == "max" else {"grade": stage}
+        pick = {"below": below} if below is not None else {"grade": stage}
         more = {to: a[k] for k, to in (("sort", "sort"), ("limit", "top_n")) if a.get(k) is not None}
         return [("stages", {**scope, "items": [code] if code else list(ALL_ITEMS), **({} if _when(a) else {"period": "today"}), **_when(a), **pick, **more})]
     # 물질을 말하지 않으면 모두. 여러 곳의 농도·시간 흐름은 물질을 섞을 수 없어 NOx로 본다(결과 제목에 물질이 나온다)
