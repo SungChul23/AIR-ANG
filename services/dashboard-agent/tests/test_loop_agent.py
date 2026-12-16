@@ -891,6 +891,15 @@ def test_a_stage_list_tells_what_is_above_it(pgdb):
     assert "higher" not in call(pgdb, *one("data_query", metric="latest_ratio", stage="정상")).summary
 
 
+
+def test_must_say_gives_the_site_count_when_stacks_share_a_site():
+    """12-16 운영: 에이전트 '초과 굴뚝 9곳'과 화면 '초과 6곳'(사업장마다 가장 높은 굴뚝 하나)이 달라 보였다."""
+    rows = [{"stack_key": f"s{i}", "subject": f"가 굴뚝 {i}", "grade": "초과"} for i in range(4)]
+    said = loop_agent.must_say({"tool": "compose", "rows": rows, "summary": {"n_hit_stacks": 9, "n_hit_sites": 6, "condition": "초과"}})
+    assert any("굴뚝 9곳은 사업장으로 묶으면 6곳" in x and "함께 말한다" in x for x in said)
+    same = loop_agent.must_say({"tool": "compose", "rows": rows[:1], "summary": {"n_hit_stacks": 1, "n_hit_sites": 1}})
+    assert not any("사업장으로 묶으면" in x for x in same)  # 굴뚝 하나에 사업장 하나면 덧붙이지 않는다
+
 def test_an_or_above_list_is_split_by_stage_over_every_hit_not_the_shown_rows(pgdb):
     """12-14 R16: 기간 최고 위험 이상 78곳(표 40곳)을 '초과 78곳'이라 했다. 단계별 수를 40행이 아니라 조건에 든 전체로 준다."""
     split = []
