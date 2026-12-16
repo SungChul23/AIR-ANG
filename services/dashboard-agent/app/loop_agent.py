@@ -231,6 +231,9 @@ def must_say(d: dict[str, Any]) -> list[str]:
     n_all, n_seen = int(s.get("n_hit_stacks") or 0), len({r.get("stack_key") for r in rows})
     if s.get("condition") and n_all > n_seen > 0:
         out.append(f"조건({s['condition']})에 맞는 굴뚝은 모두 {n_all}곳이다(전부 조회했고, 표에는 앞 {n_seen}곳을 보인다)")
+    if 0 < int(s.get("n_hit_sites") or 0) < n_all:  # 12-16 운영: '초과 굴뚝 9곳'과 화면 '초과 6곳'(사업장)이 달라 보였다
+        out.append(f"조건에 맞는 굴뚝 {n_all}곳은 사업장으로 묶으면 {s['n_hit_sites']}곳이다(한 사업장에 굴뚝이 여럿). "
+                   "화면의 주의·경고·위험·초과 칸은 사업장마다 가장 높은 굴뚝 하나로 센다. 굴뚝 수와 사업장 수를 함께 말한다")
     if s.get("higher"):
         up = s["higher"]
         out.append(f"이 목록에는 더 높은 단계({', '.join(f'{k} {n}곳' for k, n in up.items())})가 없다. "
