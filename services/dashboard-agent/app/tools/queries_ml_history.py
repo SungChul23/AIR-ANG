@@ -119,7 +119,7 @@ def decision_check(db: Db, scope: Scope, item: str | None, period: Period, obs_a
     order = {"놓침": 0, "헛예측": 1, "맞춤": 2, "맞음(진입 없음)": 3, "결과 대기": 4, "대상 아님": 5, "판단 불가": 6}
     out.sort(key=lambda x: (order[x["verdict"]], -x["at"].timestamp()))
     cols = [col("subject", "굴뚝"), col("item", "물질"), col("at", "판정 시각"), col("said", "그때 예측"), col("ratio_then", "판정 때 비율", "%"),
-            col("prob_pct", "진입 점수(모델 참고)", "%"), col("pred_pct", "60분 뒤 예측 비율", "%"), col("max_after", "그 뒤 60분 실측 최고", "%"), col("max_at", "최고 시각"),
+            col("prob_pct", "진입 가능성(모델 참고)", "%"), col("pred_pct", "60분 뒤 예측 비율", "%"), col("max_after", "그 뒤 60분 실측 최고", "%"), col("max_at", "최고 시각"),
             col("grade_after", "그 뒤 단계"), col("verdict", "결과")]
     return ToolResult("decision_check", "ok", title, cols, out[:MAX_ROWS], {"n": len(out), **{f"n_{k}": v for k, v in counts.items()}}, meta,
                       notices=["맞춤·놓침은 판정 뒤 60분 안 실측 최고가 위험(90%) 이상이었는지로만 봅니다. 예측은 참고값이라 빗나갈 수 있고, 빗나간 원인은 이 자료로 알 수 없습니다."])

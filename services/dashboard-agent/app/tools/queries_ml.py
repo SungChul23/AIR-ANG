@@ -36,13 +36,13 @@ STALE = timedelta(minutes=60)  # 판정 기준 시각이 최신 측정보다 이
 PROB_THRESHOLD = 0.5  # '곧 넘을 곳'의 개수 집계 기준(목록은 순위로 보인다). E의 임계값이 정해지면 바꾼다
 MAX_TOP = 30
 _STAGE_SQL = "CASE d.stage " + " ".join(f"WHEN '{k}' THEN {v}" for k, v in STAGE_ORDER.items()) + " ELSE -1 END"
-_BASIS = "AI 판정 결과(30분마다 규칙 파일이 단계를 정하고, 모델은 진입 점수만 냅니다)."
+_BASIS = "AI 판정 결과(30분마다 규칙 파일이 단계를 정하고, 모델은 진입 가능성만 냅니다)."
 _STD = "단계는 팀 규칙(기준 대비 70·80·90·100%)이며 법적 위반 여부를 판정하지 않습니다."
 
 
 SLOT = timedelta(minutes=30)
 RECHECK_RATIO = 70  # 앞선 판정 뒤 최신 실측이 이 % 이상이면 그 판정이 틀릴 수 있다고 알린다(12-09 결정)
-SOON_EXCEED = 100  # 곧 초과 예측(12-15 결정): 지금 실측 90~100%(위험)이고 60분 뒤 예측 비율(회귀)이 이 % 이상. 진입 점수가 없는 구간이라 규칙 단계가 아니라 모델 숫자로 고른다
+SOON_EXCEED = 100  # 곧 초과 예측(12-15 결정): 지금 실측 90~100%(위험)이고 60분 뒤 예측 비율(회귀)이 이 % 이상. 진입 가능성 예측이 없는 구간이라 규칙 단계가 아니라 모델 숫자로 고른다
 HORIZON = timedelta(minutes=60)  # 판정이 내다보는 끝(분류: 30·60분 뒤 90% 진입, 회귀: 60분 뒤 한 점)
 
 
@@ -67,9 +67,9 @@ def _latest_obs(db: Db, keys: list[tuple[str, str]], now: datetime | None) -> di
 
 
 def score_text(stage: str | None, p: float | None) -> str:
-    """진입 점수 글(E 요청 06): 0보다 크고 1% 미만은 '1% 미만', 값 없음은 0이 아니라 '예측 없음'(이유와 함께). 모델 점수이며 확률로 단정하지 않는다."""
+    """진입 가능성 글(E 요청 06): 0보다 크고 1% 미만은 '1% 미만', 값 없음은 0이 아니라 '예측 없음'(이유와 함께). 모델 예측값이며 확률로 단정하지 않는다."""
     if p is None:
-        return "예측 없음(판단 보류: 측정 상태 이상)" if stage == "판단 보류" else "예측 없음(이 판정에 모델 점수 없음)"
+        return "예측 없음(판단 보류: 측정 상태 이상)" if stage == "판단 보류" else "예측 없음(이 판정에 모델 예측 없음)"
     if 0 < p < 0.01:
         return "1% 미만"
     return f"{round(p * 100)}%"
@@ -100,7 +100,7 @@ def ai_facts(r: dict, obs: dict | None, now: datetime | None) -> dict:
 
 AI_COLS = [col("decided_at", "판정 시각"), col("freshness", "판정 시점"), col("obs_at", "최신 실측 시각"), col("obs_state", "최신 실측 상태"),
            col("obs_ratio_pct", "최신 실측 기준 대비", "%"), col("obs_grade", "최신 실측 단계"), col("last_ok_at", "마지막 정상 측정 시각(지난 값)"),
-           col("last_ok_ratio_pct", "마지막 정상 기준 대비(지난 값)", "%"), col("score", "60분 안 위험 진입 점수(모델 참고, 확률로 단정 못 함)"),
+           col("last_ok_ratio_pct", "마지막 정상 기준 대비(지난 값)", "%"), col("score", "60분 안 위험 진입 가능성(모델 참고, 확률로 단정 못 함)"),
            col("entry_target", "진입 예측 대상"), col("target_at", "예측이 내다본 끝 시각"), col("recheck", "알림")]
 
 
@@ -174,7 +174,7 @@ def decision_status(db: Db, scope: Scope, item: str | None, view: str, obs_as_of
         out = []
         alert = [r for r in rows if r["stage"] in ALERT_STAGES]  # '왜 경고야': 주의 이상인 물질만(없으면 모두). 12-04 점검에서 정상 물질 근거까지 나옴
         for r in alert or rows:
-            # 12-08 E 요청 05: 진입 점수 근거는 분류 슬롯에서만(모자라면 있는 만큼, 회귀 설명을 끼워 넣지 않는다).
+            # 12-08 E 요청 05: 진입 가능성 근거는 분류 슬롯에서만(모자라면 있는 만큼, 회귀 설명을 끼워 넣지 않는다).
             # 60분 뒤 예측 비율의 근거(회귀 슬롯)는 따로, 기여를 %p로
             ex = db.query(
                 """SELECT slot, rank, feature, contribution, value FROM ml.explanation
@@ -187,9 +187,9 @@ def decision_status(db: Db, scope: Scope, item: str | None, view: str, obs_as_of
             base = {"stack_key": r["stack_key"], "stack": f"{r['display_name']} 굴뚝 {r['stack_code']}", "item": ITEM_LABEL[r["item"]], "stage": r["stage"],
                     "stage_label": stage_label(r["stage"], r["rule"]), "rule_id": r["rule"], "rule": rule_ko(r["rule"])}
             if not clf:
-                out.append({**base, "kind": "진입 점수 근거", "n": None, "basis": "모델 설명 없음"})
+                out.append({**base, "kind": "진입 가능성 근거", "n": None, "basis": "모델 설명 없음"})
             for e in clf:
-                out.append({**base, "kind": "진입 점수 근거", "n": e["rank"], "basis": feature_text(e["feature"], e["value"], e["contribution"])})
+                out.append({**base, "kind": "진입 가능성 근거", "n": e["rank"], "basis": feature_text(e["feature"], e["value"], e["contribution"])})
             for e in reg:
                 out.append({**base, "kind": "60분 뒤 예측 비율 근거", "n": e["rank"], "basis": feature_text(e["feature"], e["value"], e["contribution"], kind="reg")})
         summary["has_explanation"] = any(x["n"] is not None for x in out)
@@ -209,9 +209,9 @@ def decision_status(db: Db, scope: Scope, item: str | None, view: str, obs_as_of
 
 
 def entry_list(db: Db, scope: Scope, items: list[str], top_n: int | None, obs_as_of: datetime | None, now: datetime | None = None) -> ToolResult:
-    """60분 안 위험 진입을 예측한 굴뚝만(AI 사전 예측), 진입 점수가 높은 순. 굴뚝마다 한 줄.
+    """60분 안 위험 진입을 예측한 굴뚝만(AI 사전 예측), 진입 가능성이 높은 순. 굴뚝마다 한 줄.
     forecast는 단계가 높은 순이라 이미 초과한 굴뚝이 목록을 채웠다(12-10 팀 시험: '곧 위험해질 곳 5곳'에 초과한 곳).
-    그 뒤에 '곧 초과 예측' 묶음(12-15): 진입 점수는 90% 아래에만 있어, 지금 90~100%인 굴뚝은 60분 뒤 예측 비율이 SOON_EXCEED% 이상인 것을 따로 붙인다(점수 없음, 규칙 단계 아님)."""
+    그 뒤에 '곧 초과 예측' 묶음(12-15): 진입 가능성은 90% 아래에만 있어, 지금 90~100%인 굴뚝은 60분 뒤 예측 비율이 SOON_EXCEED% 이상인 것을 따로 붙인다(점수 없음, 규칙 단계 아님)."""
     label = "·".join(ITEM_LABEL[i] for i in items)
     title = f"{scope.label} AI 사전 예측({label}, 60분 안 위험 진입)"
     meta = Meta(item=label, basis=_BASIS, standard_note=_STD)
@@ -219,7 +219,7 @@ def entry_list(db: Db, scope: Scope, items: list[str], top_n: int | None, obs_as
     got: list[dict] = []
     times: dict[str, datetime] = {}
     n = n_hold = 0
-    band: list[dict] = []  # 지금 90~100%(위험): 진입 점수가 없는 구간
+    band: list[dict] = []  # 지금 90~100%(위험): 진입 가능성 예측이 없는 구간
     for it in items:
         t = db.query(f"SELECT max(measured_at) AS t FROM ml.decision WHERE item = %s{' AND measured_at <= %s' if now else ''}", [it, *([now] if now else [])])[0]["t"]
         if t is None:
@@ -261,7 +261,7 @@ def entry_list(db: Db, scope: Scope, items: list[str], top_n: int | None, obs_as
             continue
         soon.append({**facts, "group": "곧 초과 예측", "rank": len(rows_out) + len(soon) + 1, "stack_key": r["stack_key"], "subject": name, "stack": name, "region": r["region_sido"],
                      "item": ITEM_LABEL[r["item"]], "stage": r["stage"], "stage_label": stage_label(r["stage"], r["rule"]), "rule": rule_ko(r["rule"]), "rule_id": r["rule"],
-                     "ratio_pct": r["ratio_pct"], "pred_pct": r["pred_ratio_60m"], "prob_pct": None, "score": "점수 없음(이미 90% 이상이라 진입 점수를 내지 않음)",
+                     "ratio_pct": r["ratio_pct"], "pred_pct": r["pred_ratio_60m"], "prob_pct": None, "score": "예측 없음(이미 90% 이상이라 진입 가능성을 내지 않음)",
                      "entry_target": f"곧 초과 예측(지금 위험, AI 회귀 모델의 60분 뒤 예측 비율 {SOON_EXCEED}% 이상 · 참고값이며 단계 판정에는 쓰지 않음)"})
     for x in rows_out:
         x["group"] = "AI 사전 예측"
@@ -273,7 +273,7 @@ def entry_list(db: Db, scope: Scope, items: list[str], top_n: int | None, obs_as
         notices.append(f"판정 {n}건 중 {n_hold}건은 판단 보류(점검·가동중지·미수신 등)라 예측하지 않았습니다.")
     if passed:
         notices.append(f"예측한 뒤 실측이 이미 위험 이상이 되어 목록에서 뺀 곳: {', '.join(passed[:5])}{f' 외 {len(passed) - 5}건' if len(passed) > 5 else ''}.")
-    notices.append(f"곧 초과 예측 {len(soon)}곳: 지금 실측이 기준의 90~100%이고 AI 회귀 모델이 예상한 60분 뒤 비율이 {SOON_EXCEED}% 이상인 굴뚝입니다. 회귀 예상은 참고값이며 단계 판정에는 쓰지 않습니다(진입 점수도 없음)." if soon
+    notices.append(f"곧 초과 예측 {len(soon)}곳: 지금 실측이 기준의 90~100%이고 AI 회귀 모델이 예상한 60분 뒤 비율이 {SOON_EXCEED}% 이상인 굴뚝입니다. 회귀 예상은 참고값이며 단계 판정에는 쓰지 않습니다(진입 가능성도 내지 않음)." if soon
                    else f"곧 초과 예측(지금 90~100%이고 60분 뒤 예측 비율 {SOON_EXCEED}% 이상)인 굴뚝은 없습니다.")
     if n_band_nopred:
         notices.append(f"지금 90~100%인 굴뚝 {len(band)}곳 중 {n_band_nopred}곳은 60분 뒤 예측 비율이 없어 곧 초과 여부를 알 수 없습니다.")
@@ -333,7 +333,7 @@ def forecast(db: Db, scope: Scope, item: str, top_n: int, obs_as_of: datetime | 
             head = f"{at}의 판정 {cnt['n']}건이 모두 판단 보류입니다(측정 상태 이상: 점검·가동중지·미수신 등이라 예측하지 않음)."
         else:
             hold = f" 판단 보류 {cnt['n_hold']}건(측정 상태 이상)은 예측하지 않았습니다." if cnt["n_hold"] else ""
-            head = f"{at}에 주의 이상이거나 진입 점수가 있는 굴뚝이 없습니다.{hold}"
+            head = f"{at}에 주의 이상이거나 진입 가능성 예측이 있는 굴뚝이 없습니다.{hold}"
         return ToolResult(tool, "empty", title=title, summary={**summary, "n_hold": cnt["n_hold"]}, meta=meta, notices=[head, *notices])
     obs = _latest_obs(db, [(r["stack_key"], item) for r in rows], now)
     out = [{**ai_facts({**r, "measured_at": t}, obs.get((r["stack_key"], item)), now), "rank": i, "stack_key": r["stack_key"], "subject": f"{r['display_name']} 굴뚝 {r['stack_code']}", "stack": f"{r['display_name']} 굴뚝 {r['stack_code']}", "region": r["region_sido"], "stage": r["stage"],

@@ -973,7 +973,7 @@ def test_average_concentration_has_its_own_ratio(pgdb):
 
 
 def test_no_prediction_is_not_a_good_prediction():
-    row = {"stack": "가나 굴뚝 1", "item": "SOx", "score": "예측 없음(이 판정에 모델 점수 없음)"}
+    row = {"stack": "가나 굴뚝 1", "item": "SOx", "score": "예측 없음(이 판정에 모델 예측 없음)"}
     said = loop_agent.must_say({"tool": "decision_status", "summary": {}, "rows": [row, {**row, "item": "NOx", "pred_pct": 310.0}, {**row, "item": "NOx", "score": "38%"}]})
     assert len(said) == 1 and said[0].startswith("AI 예측이 없는 것: 가나 굴뚝 1 SOx.")
 
