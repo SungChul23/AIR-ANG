@@ -53,6 +53,24 @@ def test_rising_rules_from_the_screen():
 
 
 # ── 도구 ────────────────────────────────────────────────────
+def test_screen_counts_the_five_service_items_like_the_screen(pgdb):
+    """12-16: 화면 단계는 서비스 조회 물질 5종. 다라화학 NOx 60%라도 TSP 95%면 위험으로 올라온다(NH3는 넘어도 안 센다)."""
+    from tests.conftest import stack_key
+
+    with pgdb.conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO obs.measurement_30m (stack_key, item, measured_at, value, limit_value, ratio_pct, status_code, load_path, loaded_at)"
+            " VALUES (%s,%s,%s,%s,%s,%s,0,'recent', now())",
+            [(stack_key("S2", "1"), "tsp", AS_OF, 19.0, 20.0, 95.0), (stack_key("S3", "1"), "nh3", AS_OF, 30.0, 10.0, 300.0)],
+        )
+    try:
+        r = call(pgdb, "screen", {"scope": "national", "show": "top5"})
+        assert [(x["site"], x["grade"], x["ratio_pct"]) for x in r.rows][:2] == [("다라화학㈜", "위험", 95.0), ("가나에너지(주)", "위험", 92.0)]
+        assert not any(x["site"].startswith("마바제철") for x in r.rows)  # NH3 300%는 세지 않는다
+    finally:
+        pgdb.conn.execute("DELETE FROM obs.measurement_30m WHERE item IN ('tsp', 'nh3')")
+
+
 def test_top5_is_the_screen_priority_list(pgdb):
     r = call(pgdb, "screen", {"scope": "national", "show": "top5"})
     assert r.status == "ok" and r.meta.as_of == AS_OF
