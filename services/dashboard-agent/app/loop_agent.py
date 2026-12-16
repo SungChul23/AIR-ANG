@@ -240,7 +240,7 @@ def must_say(d: dict[str, Any]) -> list[str]:
     sec = s.get("sections") or {}
     if d.get("tool") == "period_report" and not (sec.get("overview") or {}).get("single"):
         n = int((sec.get("overview") or {}).get("n_exceed_stacks") or 0)
-        hit = [r["subject"] for r in rows if any(r.get(f"{i['id']}_exceed") for i in s.get("items") or [])]  # 행에는 7종이 다 있다: 개수와 같은 표시 물질만
+        hit = [r["subject"] for r in rows if any(r.get(f"{i['id']}_exceed") for i in s.get("items") or [])]  # 행에는 5종이 다 있다: 개수와 같은 표시 물질만
         out.append(f"이 기간에 한 번이라도 표의 물질로 기준을 넘은 굴뚝 {n}곳(지금 넘고 있다는 뜻이 아니다)" + (f": {_names(hit)}. 이 밖의 굴뚝은 최고값이 높아도 넘지 않았다" if n and n == len(hit) else ""))
     if d.get("tool") == "forecast" and rows:
         out.append("이 목록은 group이 'AI 사전 예측'인 굴뚝(90% 아래인데 위험 진입을 예측)과 '곧 초과 예측'인 굴뚝(지금 90~100%인데 60분 뒤 예측 비율 100% 이상. 진입 가능성 예측이 없고 규칙 단계도 아니라 AI 사전 예측이라고 부르지 않는다)뿐이다. "

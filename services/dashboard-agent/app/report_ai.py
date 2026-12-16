@@ -33,7 +33,7 @@ ITEMS = {"nox": "NOx", "sox": "SOx"}  # AI 판정(예측)이 있는 물질
 
 
 def _shown(payload: dict) -> dict[str, tuple[str, str]]:
-    """리포트 표에 넣은 물질 → (이름, 단위)(12-09: 7종 중 2종). 화면이 보내지 않으면(예전 화면) NOx·SOx·ppm."""
+    """리포트 표에 넣은 물질 → (이름, 단위)(12-09: 5종 중 2종). 화면이 보내지 않으면(예전 화면) NOx·SOx·ppm."""
     its = payload.get("items") or [{"id": k, "label": v, "unit": "ppm"} for k, v in ITEMS.items()]
     return {str(x["id"]): (str(x.get("label") or x["id"]), str(x.get("unit") or "ppm")) for x in its if isinstance(x, dict) and x.get("id")}
 SYSTEM = """당신은 굴뚝 TMS 운영 리포트 PDF의 'AI 요약' 상자를 쓴다. 아래 [사실]만 근거로 쓴다.

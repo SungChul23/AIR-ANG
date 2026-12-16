@@ -13,7 +13,7 @@ from typing import Any
 
 from app.law_check import LAW_USE  # 법령 질문의 정의는 한 곳
 from app.law_situations import SANCTIONS, map_mode, menu, situation_names
-from app.tools.core import ALL_ITEMS, GRADES
+from app.tools.core import ALL_ITEMS, GRADES, MODEL_ITEMS
 
 # 한 번에 여러 가지를 물었을 때 조회를 빠뜨리지 않게(12-10): 모델이 첫 조회에 함께 물은 것을 적고, 남은 것은 코드가 센다
 ASKED = {"trend": "추이(data_query, by=time이나 day)", "info": "사업장 정보(data_info)", "prediction": "AI 예측(ai_prediction)", "law": "법령(doc_search_law)", "report": "보고서(make_report)"}
@@ -30,7 +30,7 @@ class BadCall(ValueError):
     """칸이 맞지 않는다. 글은 모델이 읽는 이유."""
 
 
-ITEMS = ["nox", "sox", "dust", "hcl", "co", "nh3", "hf"]
+ITEMS = list(MODEL_ITEMS)  # 서비스 조회 물질 5종(정의는 core.ALL_ITEMS)
 PERIODS = ["latest", "today", "yesterday", "week", "this_week", "last_week", "month", "last_month"]
 STAGES = ["정상", "주의", "경고", "위험", "초과", "주의 이상", "경고 이상", "위험 이상", "값 없음"]
 NOT_STAGES = ["주의", "경고", "위험", "초과"]  # 그 단계에 닿지 않음 = 그 단계가 시작하는 % 미만(문턱은 core.GRADES 한 곳). '정상이 아닌'은 주의 이상

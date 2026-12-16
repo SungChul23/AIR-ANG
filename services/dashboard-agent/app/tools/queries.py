@@ -43,7 +43,7 @@ FROM_VALID = (
 
 
 def _check_item(item: str) -> None:
-    if item not in ALL_ITEMS:  # 실측은 7종(12-10). AI 판정·예측만 core.ITEMS 2종
+    if item not in ALL_ITEMS:  # 실측은 5종(12-10). AI 판정·예측만 core.ITEMS 2종
         raise ValueError(f"지원하지 않는 물질입니다: {item}")
 
 

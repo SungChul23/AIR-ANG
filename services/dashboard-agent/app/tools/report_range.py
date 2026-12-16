@@ -114,7 +114,7 @@ def _add(acc: dict, key: str, subject: str, item: str, n_rows: int, n_ok: int, m
 def _from_row(acc: dict, row: dict, keys: set[str] | None) -> None:
     if keys is not None and row["stack_key"] not in keys:
         return
-    for i in ALL_ITEMS:  # 12-09: 7종(예전 스냅샷은 NOx·SOx 칸만 있어 다른 물질은 '행 없음'으로 더해진다)
+    for i in ALL_ITEMS:  # 12-09: 5종(예전 스냅샷은 NOx·SOx 칸만 있어 다른 물질은 '행 없음'으로 더해진다)
         n_ok = row.get(f"{i}_n_ok")
         if n_ok is None:  # 예전 스냅샷: 결측 시간으로 되돌린다(하루 48칸)
             gap = row.get(f"{i}_gap_min")

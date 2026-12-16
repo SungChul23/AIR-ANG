@@ -373,7 +373,7 @@ def test_a_question_left_in_text_is_not_shown_and_not_retried(pgdb):
 
 
 def test_identical_error_sentences_are_shown_once(pgdb):
-    calls = [("attention", {**ATTENTION, "pollutant": p, "period": "date", "date": "2030-01-01"}) for p in ("dust", "hcl", "hf")]  # 같은 이유로 안 되는 호출을 한꺼번에
+    calls = [("attention", {**ATTENTION, "pollutant": p, "period": "date", "date": "2030-01-01"}) for p in ("dust", "hcl", "co")]  # 같은 이유로 안 되는 호출을 한꺼번에
     out = run(pgdb, FakeBedrock(use(*calls), say("끝")), "상태 알려줘")
     assert len(out["results"]) == 3 and out["text"].count("아직 오지 않은 날짜") == 1
 

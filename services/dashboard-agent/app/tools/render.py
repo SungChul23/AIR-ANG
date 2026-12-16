@@ -142,7 +142,7 @@ def other_items_line(other: dict) -> str:
 
 
 def _report_items(r: ToolResult) -> tuple[dict[str, str], dict[str, str]]:
-    """리포트에 표시한 물질의 (이름, 단위)(12-09: 7종 중 고른 2종). 예전 결과(칸 없음)는 NOx·SOx·ppm."""
+    """리포트에 표시한 물질의 (이름, 단위)(12-09: 5종 중 고른 2종). 예전 결과(칸 없음)는 NOx·SOx·ppm."""
     its = r.summary.get("items") or [{"id": k, "label": v, "unit": "ppm"} for k, v in _NAMES.items()]
     return {x["id"]: x["label"] for x in its}, {x["id"]: x.get("unit") or "ppm" for x in its}
 
