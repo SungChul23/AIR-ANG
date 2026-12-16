@@ -199,6 +199,7 @@ class DocSearch:
         picked = [DocTarget(d) for d in (docs or []) if d in known][:3]
         targets = picked or rq.find_targets(f"{question} {query}")  # 고른 문서가 없으면 질문이 "시행령 별표 8"처럼 지목했는지
         mapped, annex = law_situations.local_hits([s for s in (situations or []) if isinstance(s, str)][:2], sanctions)
+        mapped += [h for h in law_situations.named_hits(targets) if h.text not in {m.text for m in mapped}]  # 지목한 문서에 꼭 넣을 마디(별표 15 금액 행, 12-14)
         for d in annex:
             mapped += [rq._hit(r, "situation") for r in rq._one(self.rt, self.kb_id, text, ANNEX_TOP, rq._and([DocTarget(d).filter(), rq.status_filter(CURRENT)]))]
         spread = not targets and DIVERSIFY  # 문서를 지목했으면 그 문서의 조각을 그대로 쓴다
@@ -269,8 +270,10 @@ def compose_text(ans: DocAnswer, query: str) -> str:
 
 
 def source_line(r: dict[str, Any]) -> str:
-    """근거 한 줄: 번호·출처·쪽·원문 주소(국가법령정보센터). 반복형 에이전트가 답 끝에 붙이는 법령도 같은 줄을 쓴다."""
-    return f"[{r['n']}] {r['source']}" + (f" · 쪽 {r['pages']}" if r.get("pages") else "") + (f" · 원문 {r['url']}" if r.get("url") else "")
+    """근거 한 줄: 번호·출처(원문 링크, 국가법령정보센터)·쪽. 반복형 에이전트가 답 끝에 붙이는 법령도 같은 줄을 쓴다.
+    주소는 마크다운 링크로 출처 이름 뒤에 숨긴다(12-11: 주소를 그대로 적으니 너무 길었다)."""
+    name = f"[{r['source']}]({r['url']})" if r.get("url") else r["source"]
+    return f"[{r['n']}] {name}" + (f" · 쪽 {r['pages']}" if r.get("pages") else "")
 
 
 # ── 켜기(자동) ────────────────────────────────────────────────

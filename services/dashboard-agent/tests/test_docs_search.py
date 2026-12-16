@@ -305,7 +305,7 @@ def test_the_summary_is_asked_to_answer_the_question_and_sources_carry_the_law_l
     assert "첫 문장은 질문에 대한 직접 답" in system and "'없다'고 단정하지 않는다" in system
     assert br.calls[0]["inferenceConfig"]["maxTokens"] == ANSWER_MAX_TOKENS
     text = compose_text(ans, "측정기기 고장 방치")
-    assert "원문 https://www.law.go.kr/법령/" in text
+    assert "](https://www.law.go.kr/법령/" in text  # 주소는 출처 이름 뒤 링크로
 
 
 def test_over_rate_gives_the_coefficient_band_from_annex_4():

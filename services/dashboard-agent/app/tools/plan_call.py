@@ -81,6 +81,9 @@ def _site_option(s: dict) -> dict:
     return {"id": s["site_id"], "label": f"{s['display_name']}" + (f" ({region})" if region else "")}
 
 
+PICK_MAX = 20  # 이름 후보 폼에 보이는 사업장 수
+
+
 def _needs(tool: str, slot: str, message: str, options: list[dict]) -> ToolResult:
     return ToolResult(tool, "needs_input", needs={"slot": slot, "message": message, "options": options})
 
@@ -152,11 +155,12 @@ def resolve_scope(ctx: Ctx, args: dict, tool: str, *, want: str) -> Scope | Tool
         name, code = split_name_code(raw)
         if not code:
             name = re.sub(r"\s*굴뚝들?\s*$", "", name) or name  # '사아정유 굴뚝'(번호 없이): 굴뚝은 사업장 이름이 아니다(12-05)
-        found = find_sites(db, name, limit=8)
+        found = find_sites(db, name, limit=PICK_MAX + 1)
         if not found and not code:  # '가나에너지 1'(번·굴뚝 없이 끝에 번호만): 이름 전체로 못 찾을 때만 끝 숫자를 굴뚝 번호로(12-05 Haiku)
             m = _BARE_TAIL.match(name)
-            if m and (alt := find_sites(db, m.group(1), limit=8)):
+            if m and (alt := find_sites(db, m.group(1), limit=PICK_MAX + 1)):
                 name, code, found = m.group(1), m.group(2), alt
+        found.sort(key=lambda s: (s["match_rank"] != 0, -len(s["stack_codes"] or []), s["display_name"]))  # 후보 순서: 이름이 꼭 맞는 곳, 굴뚝이 많은 곳(대화·즐겨찾기는 아래에서 맨 앞으로)
         exact = [s for s in found if s["match_rank"] == 0]
         pick = exact if len(exact) == 1 else (found if len(found) == 1 else None)
         if pick is None and found:  # 후보 여럿: 대화에 나온 곳이 하나면 그것, 아니면 대화·즐겨찾기를 앞에(12-06 결정 (가))
@@ -171,7 +175,10 @@ def resolve_scope(ctx: Ctx, args: dict, tool: str, *, want: str) -> Scope | Tool
                 if maybe:
                     return _needs(tool, "target", f"'{_short(name)}'에 맞는 사업장을 찾지 못했습니다. 혹시 이 사업장입니까?", [_site_option(s) for s in maybe])
                 return ToolResult(tool, "error", notices=[f"'{_short(name)}'에 맞는 사업장을 찾지 못했습니다. 이름의 일부만 입력해도 찾습니다."])
-            return _needs(tool, "target", "어느 사업장입니까?", [_site_option(s) for s in found])
+            more = len(found) > PICK_MAX  # 후보는 말없이 자르지 않는다(12-14 G21: 13곳 중 8곳만 보였다)
+            lead = (f"'{_short(name)}'로 찾은 사업장이 {PICK_MAX}곳이 넘어 앞 {PICK_MAX}곳만 보입니다. 지역이나 이름을 더 붙여 주시거나 아래에서 골라 주십시오."
+                    if more else f"'{_short(name)}'로 찾은 사업장 {len(found)}곳 중 어느 곳입니까?")
+            return _needs(tool, "target", lead, [_site_option(s) for s in found[:PICK_MAX]])
         s = pick[0]
         if want == "stack" or kind == "stack_named":
             return _stack_of_site(db, tool, s["site_id"], s["display_name"], code, s["stack_codes"])
@@ -308,7 +315,7 @@ def _asof(ctx: Ctx) -> datetime | None:
 def _card_attention(ctx: Ctx, a: dict, scope: Scope) -> ToolResult:
     cond = str(a.get("condition") or "exceed")
     if cond not in ("exceed", "near"):  # 경고·주의 같은 단계는 AI 판정(forecast)이다(spec 324)
-        raise PlanError("이 목록은 측정값 기준(초과·근접)만 봅니다. 주의·경고 같은 판정 단계는 '곧 넘을 곳(AI 판정)'에서 볼 수 있습니다.")
+        raise PlanError("이 목록은 측정값 기준(초과·근접)만 봅니다. 주의·경고 같은 판정 단계는 'AI 판정 상태'(굴뚝·사업장 하나)에서, 곧 위험해질 곳은 'AI 사전 예측'에서 볼 수 있습니다.")
     return q.list_by_condition(ctx.db, scope, _item(a), _period(ctx, a, "today"), cond, float(a.get("threshold") or 90), _asof(ctx))
 
 
@@ -374,7 +381,7 @@ def _card_limit_status(ctx: Ctx, a: dict, scope: Scope) -> ToolResult:
         period = _period(ctx, a, "today")
     cond = str(a.get("condition") or "exceed")
     if cond not in ("exceed", "near"):
-        raise PlanError("이 목록은 측정값 기준(초과·근접)만 봅니다. 주의·경고 같은 판정 단계는 '곧 넘을 곳(AI 판정)'에서 볼 수 있습니다.")
+        raise PlanError("이 목록은 측정값 기준(초과·근접)만 봅니다. 주의·경고 같은 판정 단계는 'AI 판정 상태'(굴뚝·사업장 하나)에서, 곧 위험해질 곳은 'AI 사전 예측'에서 볼 수 있습니다.")
     return limit_status(ctx.db, scope, _item(a), period, look, cond, float(a["threshold"]) if a.get("threshold") else None, as_of, at_least=bool(a.get("at_least")),
                         grade=str(a["grade"]) if a.get("grade") else None, or_above=bool(a.get("or_above")))
 
@@ -418,6 +425,10 @@ def _card_compose(ctx: Ctx, a: dict, scope: Scope) -> ToolResult:
           "or_above": bool(a.get("or_above")), "at_least": a.get("at_least"), "below": a.get("below"), "empty_reason": a.get("empty_reason") or None,
           "sort": str(a.get("sort") or "high"), "top_n": a.get("top_n"), "limit_scale": a.get("limit_scale"), "peaks": bool(a.get("peaks")), "per_stack": bool(a.get("per_stack")), "every": bool(a.get("wide"))}
     try:
+        pb = str(a.get("period_b") or "")
+        if pb and (a.get("at_least_b") is not None or a.get("below_b") is not None):  # 굴뚝마다 두 기간 조건(12-14 R15): 한 번의 조회로 거른다
+            then = _day_before(period) if pb == "yesterday_same_time" else _period(ctx, {"period": pb}, pb)
+            return compose(ctx.db, scope, items, period, _asof(ctx), **kw, period_then=then, at_least_b=a.get("at_least_b"), below_b=a.get("below_b"))
         res = compose(ctx.db, scope, items, period, _asof(ctx), **kw)
         if a.get("wide"):  # 물질을 나란히 놓은 흐름
             from app.tools.compose import by_item
@@ -680,7 +691,8 @@ def _card_report(ctx: Ctx, a: dict, scope: Scope) -> ToolResult:
     if kind not in (*REPORT_KINDS, "date", "range"):
         raise PlanError("만들 리포트의 종류를 다시 선택해 주십시오.")
     as_of, big = _asof(ctx), rr.is_big(scope)
-    pol = report_pollutants(a.get("pollutants"))  # 12-09: 표에 넣을 물질(최대 2). 비우면 범위가 재는 물질로(3종 이상이면 NOx·SOx + 고르기 안내)
+    picked = [v for v in (a.get("item_1"), a.get("item_2")) if v and v not in ("auto", "none")]  # 카드 폼의 표 물질 1·2(12-15)
+    pol = report_pollutants(a.get("pollutants") or picked)  # 12-09: 표에 넣을 물질(최대 2). 비우면 범위가 재는 물질로(3종 이상이면 NOx·SOx + 고르기 안내)
     timed = str(a.get("time_from") or "00:00") != "00:00" or str(a.get("time_to") or "24:00") != "24:00"
     if timed and (big or kind != "range"):
         return ToolResult("report", "error", notices=["시간대는 굴뚝 하나·사업장 하나의 '기간 지정'에서만 조정할 수 있습니다. 큰 범위는 하루 단위로 봅니다."])
@@ -785,7 +797,7 @@ CARD_ONLY: dict[str, Handler] = {
     "overnight": _h(_card_overnight, "any", "pollutant", "since"),
     "region_compare": _h(_card_region_compare, "site", "pollutant", "period", "date"),
     "device_suspect": _h(_card_device_suspect, "stack", "pollutant", "period", "date"),
-    "report": _h(_card_report, "any", "kind", "date", "date_from", "date_to", "time_from", "time_to", "pollutants"),
+    "report": _h(_card_report, "any", "kind", "date", "date_from", "date_to", "time_from", "time_to", "pollutants", "item_1", "item_2"),
     "month_card": _h(_card_month_card, "any", "pollutant", "period"),
     "complaint": _h(_card_complaint, "site", "pollutant", "period", "date"),
     "why_now": _h(_card_why_now, "stack", "pollutant"),  # 측정값 판단 근거(12-08: 데이터 Agent 도구, 정해진 말투 고정 계획은 지움)
@@ -799,11 +811,11 @@ CARD_ONLY: dict[str, Handler] = {
     "needs_check": _h(_card_needs_check, "any", "items", "pollutant"),
     "place_list": _h(_card_place_list, "any", "min_stacks"),
     "compose": _h(_card_compose, "any", "items", "pollutant", "period", "date", "date_from", "date_to", "time_from", "time_to", "metric", "agg", "by",
-                  "grade", "or_above", "at_least", "empty_reason", "sort", "top_n", "limit_scale", "period_b", "peaks", "per_stack", "with_stages", "wide", "below", "at_time", "last_hours"),  # 조립 조회(12-09)  # 화면과 같은 묶음(12-08 C-2, 데이터 Agent 도구)
+                  "grade", "or_above", "at_least", "empty_reason", "sort", "top_n", "limit_scale", "period_b", "at_least_b", "below_b", "peaks", "per_stack", "with_stages", "wide", "below", "at_time", "last_hours"),  # 조립 조회(12-09)  # 화면과 같은 묶음(12-08 C-2, 데이터 Agent 도구)
 }
 
 TOOLS: dict[str, Handler] = {**HANDLERS, **CARD_ONLY}
-AGENT_ONLY = frozenset({"hour_pattern", "empty_cells", "limit_status", "surge", "why_now", "screen", "compose", "now_status", "place_counts", "events", "missing", "stages", "needs_check", "place_list"})  # 카드가 아직 없는 도구(자유 입력으로만, 2026-12-05·06). 카드를 만들면 여기서 뺀다
+AGENT_ONLY = frozenset({"hour_pattern", "empty_cells", "limit_status", "surge", "why_now", "screen", "compose", "now_status", "place_counts", "events", "missing", "stages", "needs_check", "place_list", "month_card", "find", "signal", "excluded", "last_ok", "complaint"})  # 카드가 아직 없는 도구(자유 입력으로만, 2026-12-05·06). 카드를 만들면 여기서 뺀다. month_card는 12-14에 카드를 뺐다(비교할 지난달 자료가 없어 답이 애매함), find는 카드 이름 칸이 목록 고르기가 되어 뺐다(12-14). signal(신호등)은 단계 이름이 다른 카드(근접·정상)와 달라 뺐다(12-14). excluded·last_ok·complaint는 빈 구간·한 장 요약·운영 요약 보고와 겹쳐 카드를 뺐다(12-15). 도구는 남긴다
 
 
 FILTERABLE = frozenset({"attention", "rank", "reception", "site_view", "signal", "exceed_history"})

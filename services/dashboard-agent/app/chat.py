@@ -142,6 +142,7 @@ class AskInput:
     prev_target: tuple[str, str] | None = None  # 서버 기록의 직전 대상('사업장id:굴뚝번호', 이름). 이 이름을 쓰면 해석 없이 그 대상으로
     shown_targets: dict[str, str] = field(default_factory=dict)  # 불러온 대화에서 다시 연 표의 정식 이름 → 대상 id(정확 매칭)
     prev_domain: str | None = None  # 직전 턴을 처리한 분야(오케스트레이션, spec 326). 분야 말 없는 이어지는 질문에 쓴다
+    fixed: list[tuple[str, dict[str, Any]]] | None = None  # 첫 화면 브리핑 질문의 고정 조회(app/briefing.py). 있으면 첫 모델 호출 대신 이 도구로 시작한다
 
 
 @dataclass
@@ -270,7 +271,7 @@ def lag_note(results: Any, now: datetime) -> str:
         return ""
     hours = int((now - as_of).total_seconds() // 3600)
     return (f"자료 지연: 가장 최근 자료가 {as_of:%m-%d %H:%M} 측정분으로 지금({now:%H:%M})보다 {hours}시간 넘게 늦습니다. "
-            "공개 자료(CleanSYS)가 늦게 들어오거나 보내지 않은 것일 수 있어, '지금' 값은 그 시각 기준입니다.")
+            "공개 자료(CleanSYS)가 늦게 들어왔거나 보내지 않았거나, 우리 수집이 늦어진 것일 수 있어, '지금' 값은 그 시각 기준입니다.")  # 12-15 팀 리뷰: 원인을 CleanSYS 하나로 몰지 않는다
 
 
 def _last_target(inp: Any, db: Any) -> tuple[str, str] | None:
@@ -442,7 +443,7 @@ def _emit_ask_log(inp: AskInput, out: dict[str, Any] | None, led: _Ledger, ms: i
         request_id=request_id, sub=inp.sub, user=inp.username, status=status, answer_status=answer_status, error=error,
         blocked_by=_blocked_by((out.get("trace") or {}).get("steps", [])),
         question=_cut(mask_pii(normalize(inp.message)), 500),
-        bedrock={"model": model_id, "calls": len(led.calls), "tokens_in": tokens_in, "tokens_cache_read": cache_read, "tokens_cache_write": cache_write, "tokens_out": tokens_out,
+        bedrock={"model": model_id, "calls": sum(1 for c in led.calls if c.get("purpose") != "fixed"), "tokens_in": tokens_in, "tokens_cache_read": cache_read, "tokens_cache_write": cache_write, "tokens_out": tokens_out,
                  "out": [{"n": c["n"], "tools": c["tools"], "text": c["text"]} for c in led.calls]},
         plan=out.get("plan"),
         compose={k: v for k, v in (out.get("lead") or {}).items() if k != "text"} or None,  # 연결 요약: by(model|template)·ms·errors

@@ -329,7 +329,7 @@ def test_loaded_answer_offers_replay_and_runs_the_stored_plan_only_for_the_owner
 def test_law_card_turn_keeps_evidence_rows_without_replay(api):
     client, who, _ = api
     who["sub"] = "user-law"
-    out = client.post("/agent/card", json={"plan": {"card": "law_text", "args": {"law": "act", "ref": "16조", "view": "text"}}, "summary": "대기환경보전법 제16조"}).json()
+    out = client.post("/agent/card", json={"plan": {"card": "law_text", "args": {"law_ref": "act:제16조", "view": "text"}}, "summary": "대기환경보전법 제16조"}).json()
     msgs = client.get(f"/agent/conversations/{out['conversation_id']}").json()["messages"]
     agent = msgs[-1]
     assert agent["replays"] == [] and agent["law"][0]["rows"][0]["source"].startswith("대기환경보전법 제16조")

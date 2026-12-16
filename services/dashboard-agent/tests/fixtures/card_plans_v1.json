@@ -44,30 +44,12 @@
     }
   },
   {
-    "card": "region_view",
-    "readiness": "ready",
-    "args": {
-      "region": "경기",
-      "pollutant": "nox",
-      "period": "yesterday"
-    }
-  },
-  {
     "card": "stack_summary",
     "readiness": "ready",
     "args": {
       "scope": "stack_selected",
       "pollutant": "nox",
       "target": "S1:1"
-    }
-  },
-  {
-    "card": "signal",
-    "readiness": "ready",
-    "args": {
-      "scope": "favorites",
-      "pollutant": "nox",
-      "period": "latest"
     }
   },
   {
@@ -86,21 +68,6 @@
     "args": {
       "scope": "site_selected",
       "target": "S1"
-    }
-  },
-  {
-    "card": "favorites",
-    "readiness": "ready",
-    "args": {
-      "pollutant": "nox",
-      "period": "yesterday"
-    }
-  },
-  {
-    "card": "find",
-    "readiness": "ready",
-    "args": {
-      "query": "가나"
     }
   },
   {
@@ -157,25 +124,6 @@
     }
   },
   {
-    "card": "month_card",
-    "readiness": "ready",
-    "args": {
-      "scope": "favorites",
-      "pollutant": "nox",
-      "period": "month"
-    }
-  },
-  {
-    "card": "complaint",
-    "readiness": "ready",
-    "args": {
-      "scope": "site_selected",
-      "pollutant": "nox",
-      "period": "yesterday",
-      "target": "S1"
-    }
-  },
-  {
     "card": "exceed_duration",
     "readiness": "ready",
     "args": {
@@ -214,16 +162,6 @@
     }
   },
   {
-    "card": "excluded",
-    "readiness": "ready",
-    "args": {
-      "scope": "stack_selected",
-      "pollutant": "nox",
-      "period": "yesterday",
-      "target": "S1:1"
-    }
-  },
-  {
     "card": "reception",
     "readiness": "ready",
     "args": {
@@ -253,15 +191,6 @@
     }
   },
   {
-    "card": "last_ok",
-    "readiness": "ready",
-    "args": {
-      "scope": "stack_selected",
-      "pollutant": "nox",
-      "target": "S1:1"
-    }
-  },
-  {
     "card": "status_help",
     "readiness": "ready",
     "args": {}
@@ -271,14 +200,6 @@
     "readiness": "ready",
     "args": {
       "pollutant": "nox"
-    }
-  },
-  {
-    "card": "penalty",
-    "readiness": "ready",
-    "args": {
-      "query": "가나",
-      "times": "any"
     }
   },
   {
@@ -293,22 +214,6 @@
     "readiness": "ready",
     "args": {
       "subject": "exceed_time"
-    }
-  },
-  {
-    "card": "law_text",
-    "readiness": "ready",
-    "args": {
-      "law": "rule",
-      "ref": "별표 8",
-      "view": "text"
-    }
-  },
-  {
-    "card": "term",
-    "readiness": "ready",
-    "args": {
-      "query": "가나"
     }
   },
   {

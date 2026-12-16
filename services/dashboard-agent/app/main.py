@@ -21,7 +21,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from app import logging_mw
+from app import briefing, logging_mw
 from app.auth import CurrentUser
 from app.db import DbUnavailable, get_conn
 
@@ -383,6 +383,7 @@ class AskRequest(BaseModel):
     context: AskContext = AskContext()
     history: list[dict] = []  # 직전 3턴 글. 서버 대화 기록이 켜진 운영에서는 쓰지 않는다(spec 323)
     conversation_id: str | None = None
+    briefing: dict | None = None  # 첫 화면 브리핑 질문 {id, target?, region?}. 화면이 질문 글을 고치지 않았을 때만 보낸다(app/briefing.py)
 
 
 _bedrock_client = None
@@ -514,7 +515,8 @@ def ask_agent(req: AskRequest, user: CurrentUser, conn: Annotated[object, Depend
             return {"history": hist, "memory": memory, "prev_target": prev, "shown_targets": seen_pairs}
 
     inp = AskInput(message=req.message, history=history, sub=sub, username=user.get("username"), selected=selected,
-                   selection_changed=req.context.selectionChanged, prev_domain=(opened[1] or {}).get("last_domain") if opened else None)
+                   selection_changed=req.context.selectionChanged, prev_domain=(opened[1] or {}).get("last_domain") if opened else None,
+                   fixed=briefing.calls(req.briefing))
     out = ask(inp, db=db, bedrock=bedrock, now=_now_kst(), favorites=favorites, guardrail=get_guardrail(), docs=get_docsearch(), load=load, model_id="local-bridge" if os.environ.get("AGENT_LOCAL_BRIDGE_DIR") else (os.environ.get("AGENT_MODEL_ID") or "global.anthropic.claude-haiku-4-5-20251001-v1:0"))
     ledger = out.pop("_ledger", {}) or {}
     from app import form_chain, loop_agent

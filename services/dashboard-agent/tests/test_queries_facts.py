@@ -85,7 +85,15 @@ def test_needs_check_is_measured_risk_plus_ai_entry(pgdb):
                       [at, stack_key(sid, code), stage, rule])
         r = call(pgdb, "needs_check")
         assert [(x["place"], x["why"]) for x in r.rows] == [("가나에너지(주) 굴뚝 2", "실측 위험"), ("다라화학㈜ 굴뚝 1", "AI 사전 예측")]
-        assert "2곳입니다: 실측 위험 이상 1곳, AI 사전 예측만 있는 곳 1곳" in render(r)
+        assert "2곳입니다: 실측 위험 이상 1곳(위험 1곳), AI 사전 예측만 있는 곳 1곳(" in render(r)
+        assert r.rows[1]["grade"] is None and r.rows[1]["ratio"] is not None  # AI 예측만 있는 줄에 실측 단계를 적지 않는다(예측 단계로 읽힘, 12-14 G22)
+        assert (r.summary["n_measured"], r.summary["n_measured_위험"], r.summary["n_ai_only"]) == (1, 1, 1)
+        # 실측 위험 이상인 굴뚝의 다른 물질에 AI 예측이 붙어도 'AI 예측만 있는 곳'으로 세지 않는다: 문장과 칸의 수가 같다
+        c.execute("INSERT INTO ml.decision (measured_at, stack_key, item, stage, rule, rules_version, ratio_pct, entry_prob_60m, run_id, written_at) VALUES (%s,%s,'sox','경고','model_entry','v2',50,0.6,'facts',now())",
+                  [at, stack_key("S1", "2")])
+        s = call(pgdb, "needs_check").summary
+        assert (s["n_hit_stacks"], s["n_measured"], s["n_ai_only"]) == (2, 1, 1) and "실측 위험 이상 1곳(위험 1곳), AI 사전 예측만 있는 곳 1곳(" in s["line"]
+        assert s["n_hit_stacks"] == s["n_measured"] + s["n_ai_only"]
     finally:
         c.execute("DELETE FROM ml.decision WHERE run_id = 'facts'")
         c.execute("DELETE FROM ml.run WHERE run_id = 'facts'")

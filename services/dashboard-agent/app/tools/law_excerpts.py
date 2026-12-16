@@ -183,12 +183,60 @@ def verbatim(card: str, args: dict, excerpts: list[dict], why: str) -> ToolResul
                       summary={"text": "\n".join(lines), "status": "ok", "model": None, "fixed": True, "source": "law_excerpts"}, notices=notices)
 
 
+# ── 위반·처분: 카드에서 고른 위반 → 별표 36(행정처분)·별표 15(과태료) 행(12-14) ─────────
+# 행 번호는 law_data/annex36_rows.json·annex15_rows.json(원문 대조 시험: tests/test_law_situations.py)
+VIOLATIONS: dict[str, list[tuple[str, str, str]]] = {
+    "device_off": [("rule", "별표36", "2.나.2")],
+    "device_fault": [("rule", "별표36", "2.나.3"), ("decree", "별표15", "2.라")],
+    "device_damage": [("rule", "별표36", "2.나.4")],
+    "data_forge": [("rule", "별표36", "2.나.5")],
+    "not_sent": [("rule", "별표36", "2.나.6"), ("decree", "별표15", "2.마")],
+    "not_attached": [("rule", "별표36", "2.나.1")],
+    "exceed": [("rule", "별표36", "2.가.7")],
+    "no_prevent": [("rule", "별표36", "2.가.8")],
+    "order": [("rule", "별표36", "2.가.12"), ("rule", "별표36", "2.나.7")],
+    "record": [("rule", "별표36", "2.가.10"), ("decree", "별표15", "2.다")],
+    "self_measure": [("rule", "별표36", "2.가.13"), ("decree", "별표15", "2.아")],
+    "agency": [("rule", "별표36", "2.나.13"), ("decree", "별표15", "2.바")],
+}
+ANNEX_NAME = {("rule", "별표36"): "대기환경보전법 시행규칙 별표 36 행정처분기준", ("decree", "별표15"): "대기환경보전법 시행령 별표 15 과태료의 부과기준"}
+
+
+def penalty_rows(args: dict) -> ToolResult | None:
+    from app import law_situations as ls
+
+    picked = VIOLATIONS.get(str(args.get("violation") or ""))
+    if not picked:
+        return None
+    from app.tools.catalog import load
+
+    label = next((c["label"] for c in load().slots["violation"]["choices"] if c["id"] == args["violation"]), str(args["violation"]))
+    lines, rows = [f"'{label}'에 해당하는 법령 기준입니다(원문 그대로). 처분은 위반 횟수에 따라 1차·2차… 순으로 무거워집니다."], []
+    for law, annex, rid in picked:
+        body = ls.row_text(rid, law=law, annex=annex)
+        if not body:
+            continue
+        src = f"{ANNEX_NAME[(law, annex)]} {ls.row_label(rid)}"
+        kind = "행정처분" if annex == "별표36" else "과태료"
+        lines.append(f"- **{kind}** ({ANNEX_NAME[(law, annex)]}) " + body.replace("\n", "\n  "))
+        rows.append(_row(len(rows) + 1, src, body))
+    if not rows:
+        return None
+    lines.append(REF)
+    return _fixed(f"위반·처분: {label}", "\n".join(lines), rows)
+
+
 def answer(card: str, args: dict) -> ToolResult | None:
-    """모델이 필요 없는 카드(조문·용어). 모델이 필요한 카드는 excerpts_for → (호출한 쪽에서) 요약."""
+    """모델이 필요 없는 카드(조문·용어·고른 위반). 모델이 필요한 카드는 excerpts_for → (호출한 쪽에서) 요약."""
     if card == "law_text":
+        if args.get("law_ref"):  # 카드 폼에서 고른 '법령:조'(12-14)
+            law, _, ref = str(args["law_ref"]).partition(":")
+            args = {**args, "law": law, "ref": ref}
         return law_text(args)
     if card == "term":
-        return term(args)
+        return term({**args, "query": args.get("word") or args.get("query")})
+    if card == "penalty":
+        return penalty_rows(args)
     return None
 
 

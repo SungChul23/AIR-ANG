@@ -20,6 +20,17 @@ from app.tools.core import ToolResult
 from app.tools.plan_call import TOOLS, Ctx, PlanError, _site_name, run_tool
 
 
+def with_links(r: ToolResult) -> ToolResult:
+    """법령 카드 답 끝에 근거 원문 링크(국가법령정보센터)를 붙인다. 검색 답처럼 이미 링크가 있으면 그대로(12-14)."""
+    from app.law_docs import source_links
+
+    text = str((r.summary or {}).get("text") or "")
+    line = source_links([str(x.get("source") or "") for x in r.rows or []])
+    if text and line and "](http" not in text:
+        r.summary["text"] = f"{text}\n\n{line}"
+    return r
+
+
 def run_card(plan: dict[str, Any], *, ctx: Callable[[], Ctx], docs: Any = None, guardrail: Callable[[], Any] | None = None) -> tuple[ToolResult, cat_.Prepared]:
     """ctx·guardrail은 만드는 함수로 받아 필요한 카드에서만 만든다(법령 카드는 DB를, DB 카드는 가드레일을 쓰지 않는다)."""
     if plan.get("via") == "ask":
@@ -32,7 +43,7 @@ def run_card(plan: dict[str, Any], *, ctx: Callable[[], Ctx], docs: Any = None, 
             run_law_card,  # chat은 Bedrock·가드레일을 읽으므로 법령 카드일 때만 불러온다
         )
 
-        return run_law_card(p.tool, p.args, docs, guardrail() if guardrail and p.engine == "law_search" else None), p
+        return with_links(run_law_card(p.tool, p.args, docs, guardrail() if guardrail and p.engine == "law_search" else None)), p
     try:
         return run_tool(p.tool, p.args, ctx()), p
     except PlanError as e:

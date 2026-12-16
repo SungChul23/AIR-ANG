@@ -14,10 +14,10 @@ from tests.test_decisions import call
 from tests.test_report_items import seven  # noqa: F401 HCl·먼지가 있는 자료
 
 # 한도(12-10, TMS_QuerySpec_Design): 도구마다 자세히 적되 고정 부분 전체를 묶는다. 늘리려면 사람에게 먼저 묻는다(실패마다 문장을 덧대지 않는다)
-SYSTEM_MAX = 500
+SYSTEM_MAX = 810  # 12-15: 500 → 660, 단계 범위를 도구 칸에서 기본 지식으로 옮김. → 740, 범위 말(이상·이하) 정의를 칸 설명에서 기본 지식으로 옮김. → 810, 쓴 글은 그대로 보인다는 정의(고정 글 전체는 FIXED_MAX가 묶는다)
 DESC_MIN, DESC_MAX = 200, 750
 TOOLS_COUNT = 8
-FIXED_MAX = 10700  # 시스템 + 도구 정의 글자 수(12-11: 10,600 → 10,700, 도구 경계 문구)
+FIXED_MAX = 12000  # 시스템 + 도구 정의 글자 수(12-11: 10,600 → 10,700, 도구 경계 문구. 12-14: → 11,100, 단계 정의·수신 말 → 11,400, 기간·빈 칸 이유 정의와 그때 조건 칸. 12-15: → 11,700, max에 거는 조건의 뜻과 그때 조건(최고값) 정의 → 11,800, 단계 부정 칸 not_stage → 11,900, 쓴 글은 그대로 보인다는 정의 → 12,000, '가장 높은'은 순서(sort)·묶은 행의 뜻(R02·R22))
 # 예시를 두지 않는 도구: 검색어를 자유 글로 쓰는 도구는 예시 문장을 글자 그대로 베꼈다(12-11 실측 #11, 그 전 #22·#23). 예시가 없는 만큼 최소 길이도 낮춘다
 NO_EXAMPLE, DESC_MIN_NO_EXAMPLE = {"doc_search_law"}, 150
 
@@ -75,9 +75,17 @@ def test_calls_map_to_existing_queries():
     ("data_query", {"metric": "latest_ratio", "by": "time"}, "avg_ratio"),
     ("data_query", {"metric": "stage_count", "at_least_pct": 80}, "latest_ratio"),
     ("data_query", {"metric": "max_ratio", "stage": "경고", "compare_to": "yesterday"}, "events"),
-    ("data_query", {"metric": "events", "stage": "정상"}, "max_ratio"),
+    ("data_query", {"metric": "events", "stage": "정상"}, "not_stage"),
+    ("data_query", {"metric": "max_ratio", "stage": "정상", "period": "yesterday"}, "max_ratio에 not_stage"),  # '기간 내내 닿지 않음'은 부정 칸 하나로(12-15 R21)
+    ("data_query", {"metric": "max_ratio", "stage": "초과", "not_stage": "초과"}, "함께 쓰지 않는다"),
+    ("data_query", {"metric": "max_ratio", "below_pct": 50, "not_stage": "주의"}, "함께 쓰지 않는다"),
     ("data_query", {"metric": "latest_value", "last_hours": 24}, "by=time"),
     ("data_query", {"metric": "latest_ratio", "period": "yesterday"}, "한 칸|시각 하나"),
+    ("data_query", {"metric": "latest_ratio", "stage": "정상", "period": "today"}, "max_ratio"),  # 기간을 말없이 지금 한 칸으로 바꾸지 않는다(12-14 R21)
+    ("data_query", {"metric": "max_ratio", "compare_below_pct": 80}, "compare_to"),
+    ("data_query", {"metric": "stage_count", "stage": "정상", "period": "today"}, "stage_count는 지금 한 칸"),  # 바꾸기 전 지표로 거절한다(12-15 X1)
+    ("data_query", {"metric": "events", "stage": "가동중지"}, "그 값은 missing_reason 칸의 값"),  # 다른 칸의 값은 그 칸을 알려 준다  # 지금 한 칸의 수: today를 말없이 지금으로 바꾸지 않는다
+    ("data_query", {"metric": "events", "compare_to": "yesterday", "compare_below_pct": 80}, "ratio 지표"),
     ("data_query", {"metric": "events", "by": "time"}, "hour_of_day"),
     ("data_query", {"metric": "events", "last_hours": 3, "period": "today"}, "last_hours"),
     ("data_query", {"metric": "max_ratio", "missing_reason": "미수신"}, "metric=missing"),
@@ -89,6 +97,7 @@ def test_calls_map_to_existing_queries():
     ("data_query", {"metric": "max_ratio", "limit": 100}, "1~40"),
     ("data_query", {"metric": "max_ratio", "period": "week", "date_from": "2026-11-10"}, "하나만"),
     ("ai_prediction", {"item": "dust"}, "nox, sox"),
+    ("data_query", {"metric": "latest_ratio", "stage": "초과", "by": "sido"}, "stage_count에 같은 stage·by"),  # 묶음마다 최고 한 줄이라 곳 수가 없다(12-15 R22)
 ])
 def test_bad_fields_come_back_with_the_reason(name, a, why):
     with pytest.raises(loop_tools.BadCall, match=why):
@@ -249,6 +258,48 @@ def test_stage_filter_counts_and_missing(pgdb):
     assert [(x["g0"], x["at"].strftime("%H:%M")) for x in r.rows] == [("가나에너지(주) 굴뚝 1", "12:30")]
 
 
+def test_one_target_is_named_not_looked_up_in_a_list(pgdb):
+    """대상 하나를 고르려고 목록 도구를 쓰지 않는다(12-14 G21): 이름을 그대로 넣으면 후보 폼이 나온다."""
+    info = next(s["toolSpec"]["description"] for s in loop_tools.tool_specs() if s["toolSpec"]["name"] == "data_info")
+    assert "고르려고 list를 쓰지 않는다" in info
+    r = call(pgdb, *one("data_status", target="가나"))
+    assert r.status == "needs_input" and [o["id"] for o in r.needs["options"]] == ["S1", "S5"]
+
+
+def test_a_name_group_answer_offers_picking_one_site(pgdb):
+    """'포스코 지금 상태'는 묶어서 답하고, 꼬리물기 1장으로 한 곳을 골라 본다(12-14). 카드는 같은 이름으로 열려 후보 폼을 거친다."""
+    from app.tools import catalog as C
+    from app.tools.plan_call import Ctx, run_plan
+
+    class R:
+        def __init__(self, scope, n, status="ok"):
+            self.status, self.summary, self._plan = status, {"n_hit_sites": n}, {"tool": "compose", "args": {"scope": scope, "name": "가나"}}
+
+    nxt = loop_agent.name_group_next([R("sites_named", 2)])
+    prep = C.prepare(nxt["plan"])
+    assert prep.status == "ok" and prep.tool == "site_view" and "가나" in nxt["title"]
+    r = run_plan({"card": prep.tool, "args": prep.args}, Ctx(pgdb, NOW))
+    assert r.status == "needs_input" and [o["id"] for o in r.needs["options"]] == ["S1", "S5"]
+    assert loop_agent.name_group_next([R("sites_named", 1)]) is None  # 한 곳이면 고를 것이 없다
+    assert loop_agent.name_group_next([R("region", 5)]) is None and loop_agent.name_group_next([R("sites_named", 2, "error")]) is None
+
+
+def test_stage_count_by_place_stays_a_count(pgdb):
+    """'시군구별 위험 이상 굴뚝 수'는 장소별 최고값이 아니라 장소별 수다(12-14 G23). 장소별 수를 더하면 전체 단계별 수·목록 수와 같다."""
+    assert loop_tools.inner_calls("data_query", {"metric": "stage_count", "stage": "위험 이상", "by": "sigungu"})[0][0] == "stages"
+    whole = ask_data(pgdb, metric="stage_count").summary
+    for stage, pick in (("주의 이상", ("초과", "위험", "경고", "주의")), ("위험", ("위험",))):
+        want = sum(whole[f"n_{s}"] for s in pick)
+        for by in ("site", "sido", "sigungu"):
+            r = ask_data(pgdb, metric="stage_count", stage=stage, by=by)
+            assert sum(x["n_hit"] for x in r.rows) == r.summary["n_hit_stacks"] == want, (stage, by)
+            assert all(x["n_hit"] > 0 for x in r.rows) and f"{want}곳" in r.summary["line"]
+        listed = call(pgdb, "stages", {"scope": "national", "items": list(ALL_ITEMS), "grade": stage.removesuffix(" 이상"), "or_above": stage.endswith("이상")})
+        assert listed.summary["n_hit_stacks"] == len(listed.rows) == want, stage  # 목록도 '이상'을 지킨다
+    r = ask_data(pgdb, metric="stage_count", stage="위험 이상", by="sigungu")
+    assert [(x["place"], x["n_hit"]) for x in r.rows] == [("경기도 화성시", 1)]
+
+
 def test_exactly_100_is_an_exceedance(pgdb):
     """경계(12-10 결정): 정확히 100%도 초과(E 규칙·A 집계·화면과 같다). 기준을 0.6배로 가정하면 다라화학 60%가 정확히 100%가 된다."""
     base = {"scope": "national", "items": ["nox"], "metric": "ratio", "agg": "latest", "by": "stack", "period": "latest", "limit_scale": 0.6}
@@ -287,7 +338,7 @@ def test_every_metric_runs_for_every_grouping_it_allows(pgdb):
 def test_facts_reach_the_model_through_the_fields(pgdb):
     assert one("data_query", metric="events", stage="경고", last_hours=12)[1] == {"scope": "national", "items": list(ALL_ITEMS), "last_hours": 12, "grade": "경고", "or_above": False}
     assert one("data_query", metric="latest_ratio", stage="정상") == ("stages", {"scope": "national", "items": list(ALL_ITEMS), "period": "latest", "grade": "정상"})
-    assert one("data_query", metric="max_ratio", stage="정상", period="yesterday")[1]["below"] == 70
+    assert one("data_query", metric="max_ratio", below_pct=70, period="yesterday")[1]["below"] == 70
     assert one("data_query", metric="max_ratio", period="yesterday", time_from="15:00", time_to="15:00")[1]["at_time"] == "15:00"
     assert one("data_query", metric="missing", missing_reason="미수신", name_contains="가나")[1] == {"scope": "sites_named", "name": "가나", "items": list(ALL_ITEMS), "empty_reason": "no_signal"}
     assert one("data_info", about="list", region="경기도", min_stacks=2) == ("place_list", {"scope": "region", "region": "경기도", "min_stacks": 2})
@@ -425,6 +476,70 @@ def test_rankings_show_each_stack_once(pgdb, seven):  # noqa: F811
     assert len(ask_data(pgdb, metric="latest_ratio", target="가나에너지 2번 굴뚝").rows) == 3  # 이름을 말한 곳은 물질마다
 
 
+def test_a_condition_can_hold_on_both_periods_per_stack(pgdb):
+    """'어제 80% 미만이었다가 오늘 90% 이상'(12-14 R15): 굴뚝마다 그때의 최고값에도 조건을 함께 건다(이번 쪽은 지금 값이어도 된다, 12-15)."""
+    a = {"metric": "max_ratio", "item": "nox", "period": "today", "at_least_pct": 0, "compare_to": "yesterday"}
+    r = ask_data(pgdb, **a, compare_below_pct=1000)
+    assert r.rows and all(x["v"] >= 0 and x["v_b"] < 1000 for x in r.rows) and "하루 최고 1000% 미만" in r.summary["condition"]
+    assert ask_data(pgdb, **a, compare_below_pct=0).status == "empty"
+    assert ask_data(pgdb, **a, compare_at_least_pct=0).summary["n_hit_stacks"] == r.summary["n_hit_stacks"]
+    now = ask_data(pgdb, metric="latest_ratio", item="nox", at_least_pct=0, compare_to="yesterday", compare_below_pct=1000)  # 지금 값 + 어제 내내 미만
+    assert now.rows and all(x["v_b"] < 1000 for x in now.rows) and "하루 최고 1000% 미만" in now.summary["condition"]
+    assert one("data_query", metric="latest_ratio", stage="경고 이상", compare_to="yesterday", compare_below_pct=80)[0] == "compose"  # 그때 조건이 있으면 단계별 수가 아니라 목록
+    assert one("data_query", metric="max_ratio", below_pct=0)[1]["below"] == 0  # 0은 버리지 않는다
+
+
+def test_not_stage_is_below_where_that_stage_starts(pgdb):
+    """'한 번도 초과 안 한'(12-15 R21): 단계 이름의 부정은 그 단계가 시작하는 % 미만. 문턱은 core.GRADES에서 온다."""
+    assert one("data_query", metric="max_ratio", not_stage="초과", period="today")[1]["below"] == 100
+    assert one("data_query", metric="latest_ratio", not_stage="위험")[1]["below"] == 90
+    never = ask_data(pgdb, metric="max_ratio", not_stage="초과", period="today")
+    assert never.summary == ask_data(pgdb, metric="max_ratio", below_pct=100, period="today").summary
+
+
+def test_prediction_rows_carry_no_measured_stage_and_say_shared_values_once():
+    """12-15 R30: 예측 행의 '최신 실측 단계: 경고'로 걸러 'AI 판정 경고 8곳'을 셌다. 행마다 같은 값·같은 % 두 칸은 한 번만."""
+    from app.tools.core import ToolResult, col
+    from app.tools.queries_ml import AI_COLS
+
+    cols = [col("rank", "순위"), col("stack", "굴뚝"), col("ratio_pct", "판정 때 비율(실측)", "%"), *AI_COLS]
+    rows = [{"rank": i, "stack": f"가나 굴뚝 {i}", "ratio_pct": p, "obs_ratio_pct": p, "obs_grade": g, "decided_at": "2026-12-10T09:00"}
+            for i, (p, g) in enumerate([(89.3, "경고"), (79.6, "주의")], 1)]
+    body = json.loads(loop_agent._for_model(ToolResult("forecast", "ok", "곧 넘을 곳", cols, rows), ""))
+    assert all("최신 실측 단계" not in r and "최신 실측 기준 대비(%)" not in r and "판정 시각" not in r for r in body["rows"])
+    assert [r["판정 때 비율(실측)(%)"] for r in body["rows"]] == [89.3, 79.6] and body["모든 행에 같은 값"] == {"판정 시각": "2026-12-10T09:00"}
+
+
+def test_counts_by_place_have_no_first_five(pgdb):
+    """12-15: 장소별 수 표에 굴뚝 목록용 '앞 5곳 밖' 수가 붙었다."""
+    r = ask_data(pgdb, metric="stage_count", by="sido")
+    assert not any("곳 밖" in k for k in json.loads(loop_agent._for_model(r, "")).get("counts", {}))
+
+
+def test_grouped_missing_says_it_is_a_total_and_counts_only_shown_stacks(pgdb):
+    """12-15 R03: '평택사업장로 75번, 6010칸'을 '75번 굴뚝'으로 옮겼다. 사업장 행에 굴뚝 목록용 '앞 5곳 밖'(838-5)도 붙었다."""
+    site = ask_data(pgdb, metric="missing", period="week", by="site", limit=1)
+    body = json.loads(loop_agent._for_model(site, site.summary["line"]))
+    assert "곳 합계)입니다. 횟수" in body["answer"] and not any("곳 밖" in k for k in body.get("counts", {}))
+    one_ = ask_data(pgdb, metric="missing", period="week", limit=1)
+    keys = [k for k in json.loads(loop_agent._for_model(one_, "")).get("counts", {}) if "곳 밖" in k]
+    assert keys in ([], ["조건에 맞는데 앞 1곳 밖인 굴뚝 수"])  # 1행만 보였으면 1곳을 뺀다
+
+
+def test_stacks_outside_the_condition_are_counted_apart(pgdb):
+    """12-15 R21: 글의 '나머지'(조건에 들지 않은 곳)를 '이 중에는'으로 옮겨 적었다. 들지 않은 곳은 칸으로 따로, 앞 5곳 밖의 수는 '나머지'라 부르지 않는다."""
+    import json
+
+    from app.loop_agent import _for_model
+
+    for a in ({"metric": "max_ratio", "below_pct": 100, "period": "today"}, {"metric": "latest_ratio", "stage": "정상"}):
+        r = ask_data(pgdb, **a)
+        out = r.summary["not_hit"]
+        assert r.summary["n_hit_stacks"] + sum(out.values()) == r.summary["n_stacks"] and "조건에 들지 않은 곳은" in r.summary["line"]
+        counts = json.loads(_for_model(r, ""))["counts"]
+        assert counts["조건에 들지 않은 굴뚝 수(조건에 맞는 수에 들지 않음)"] == out and not any("나머지" in k for k in counts)
+
+
 def test_stage_comparison_gives_both_counts(pgdb):
     for a in ({"metric": "latest_ratio", "stage": "위험"}, {"metric": "stage_count", "stage": "위험"}, {"metric": "latest_ratio", "stage": "주의 이상"}, {"metric": "latest_ratio", "stage": "정상"}):
         r = ask_data(pgdb, **a, compare_to="yesterday_same_time")
@@ -443,6 +558,22 @@ def test_prediction_result_starts_with_what_is_predicted():
     assert body["answer"].startswith("예측한 것: 60분 안에") and "60분 안 위험 진입을 예측한 곳" in body["counts"]
 
 
+def test_now_result_says_it_cannot_tell_how_much_came_in():
+    """12-14 H043: 지금 값 한 칸으로 '오늘 한 칸만 들어왔다'고 지어냈다. 들어온 양은 수신 조회로 본다고 결과가 먼저 말한다."""
+    from app.tools.core import ToolResult
+
+    body = json.loads(loop_agent._for_model(ToolResult("now_status", "ok", "가나 굴뚝 1 지금 상태"), "표"))
+    assert body["answer"].startswith("본 것: 굴뚝·물질마다 가장 최근") and "metric=missing" in body["answer"]
+
+
+def test_empty_result_says_what_was_found_and_why_it_is_empty(pgdb):
+    """12-15 R10: 이름은 맞게 찾았는데(지난달 자료가 없음) 빈 결과에 찾은 곳이 없어 '이름을 확인해 달라'고 했다."""
+    r = ask_data(pgdb, metric="avg_value", target="가나에너지 1번 굴뚝", item="nox", date_from="2026-01-01", date_to="2026-01-31")
+    body = json.loads(loop_agent._for_model(r, ""))
+    assert r.status == "empty" and "가나에너지" in body["title"]
+    assert "이 기간에는 이 대상의 측정 기록(값·상태)이 하나도 없습니다." in body["notes"]
+
+
 # ── 실제 Haiku가 한 호출(12-10 확인 27문항, 이름만 가상으로) ──
 def test_long_answer_is_never_sent_cut(pgdb, loop_on):
     q = _tu("data_query", metric="events")
@@ -454,6 +585,22 @@ def test_long_answer_is_never_sent_cut(pgdb, loop_on):
     assert again.startswith("- 첫째 곳\n\n") and "둘째" not in again
     one_line = _run(pgdb, Fake([q], Cut({"text": "긴 글"}), Cut({"text": "끊긴 한 줄"})), "오늘 넘은 곳 다 알려줘")["text"]
     assert one_line and "끊긴" not in one_line  # 온전한 줄이 없으면 코드 문장
+
+
+def test_one_place_is_not_split_by_item(pgdb, loop_on):
+    """12-15 R34: '지금 상태 어때?'를 먼지·NOx·SOx로 나눠 불러 HCl이 빠졌다. 같은 곳을 물질별로 나누면 되돌려 item을 비우게 한다."""
+    t = "가나에너지 1번 굴뚝"
+    bd = Fake([_tu("data_status", target=t, item="nox"), _tu("data_status", target=t, item="sox")], [_tu("data_status", target=t)], [{"text": "표와 같습니다."}])
+    out = _run(pgdb, bd, "가나에너지 1번 굴뚝 지금 상태 어때?")
+    assert len(out["results"]) == 1 and loop_agent.SPLIT_ITEMS in json.dumps(bd.seen[1]["messages"], ensure_ascii=False)
+    two = Fake([_tu("data_status", target=t, item="nox"), _tu("data_status", target="가나에너지 2번 굴뚝", item="nox")], [{"text": "표와 같습니다."}])
+    assert len(_run(pgdb, two, "두 굴뚝 NOx")["results"]) == 2  # 다른 곳이면 그대로
+
+
+def test_tomorrows_date_is_a_known_fact(pgdb, loop_on):
+    """12-15 R29: '내일(날짜)은 예측할 수 없다'의 날짜를 지어낸 숫자로 보고 다시 쓰게 해 그 안내가 빠졌다."""
+    out = _run(pgdb, Fake([_tu("ai_prediction")], [{"text": "내일(2026-11-13) 예측은 볼 수 없습니다."}]), "내일 NOx 예측해줘")
+    assert "2026-11-13" in out["text"]
 
 
 def test_cut_tool_call_is_not_run(pgdb, loop_on):
@@ -654,8 +801,8 @@ def test_law_search_gets_the_situation_and_the_penalty_rule(pgdb, loop_on):
     docs = Docs()
     bd = Fake([_tu("doc_search_law", question="몇 번 넘으면 처분", situation=["exceed_judge"])], [{"text": "찾지 못했습니다."}])
     ask(AskInput(message="가장 높은 굴뚝이랑 몇 번 넘으면 처분인지", sub="t"), db=PsycopgDb(pgdb.conn), bedrock=bd, now=NOW, favorites=[], guardrail=None, docs=docs)
-    # 검색은 법령 부분만(굴뚝 순위는 법령에서 찾지 않는다), 요약은 사용자가 한 말을 따로 받아 그 법령 부분에 답한다(12-11)
-    assert docs.got == ("몇 번 넘으면 처분", "몇 번 넘으면 처분", {"situations": ["exceed_judge"], "asked": "가장 높은 굴뚝이랑 몇 번 넘으면 처분인지", "history": ""})
+    # 검색·요약 모두 법령 부분만 본다(12-11: 요약에 질문 전체를 주면 '측정값은 답하지 않습니다'처럼 법령이 아닌 부분을 말했다)
+    assert docs.got == ("몇 번 넘으면 처분", "몇 번 넘으면 처분", {"situations": ["exceed_judge"]})
 
 
 def test_concentration_rows_carry_the_ratio_and_exceedances(pgdb):
@@ -738,7 +885,30 @@ def test_a_stage_list_tells_what_is_above_it(pgdb):
     r = call(pgdb, *one("data_query", metric="latest_ratio", stage="주의", sort="high", limit=1))
     want = {g: counts[f"n_{g}"] for g in ("초과", "위험", "경고") if counts[f"n_{g}"]}
     assert want and r.summary["higher"] == want and any("더 높은 단계" in m for m in loop_agent.must_say(r.to_dict()))
+    # 12-14 R19: '경고 이상'을 경고 하나로 조회하고 경고 수만 답했다. 더 높은 단계까지 더한 수를 결과가 준다(모델이 더하지 않게)
+    total = int(r.summary["n_hit_stacks"]) + sum(want.values())
+    assert any(f"'~ 이상'을 물었으면 더 높은 단계까지 모두 {total}곳이다" in m for m in loop_agent.must_say(r.to_dict()))
     assert "higher" not in call(pgdb, *one("data_query", metric="latest_ratio", stage="정상")).summary
+
+
+def test_an_or_above_list_is_split_by_stage_over_every_hit_not_the_shown_rows(pgdb):
+    """12-14 R16: 기간 최고 위험 이상 78곳(표 40곳)을 '초과 78곳'이라 했다. 단계별 수를 40행이 아니라 조건에 든 전체로 준다."""
+    split = []
+    for a in ({"metric": "max_ratio", "period": "week", "stage": "주의 이상"}, {"metric": "latest_ratio", "stage": "주의 이상"}, {"metric": "stage_count", "stage": "주의 이상"}):
+        r = ask_data(pgdb, **a)
+        s = r.summary
+        if r.status != "ok" or "hit_stages" not in s:
+            continue
+        split.append(a["metric"])
+        assert sum(s["hit_stages"].values()) == int(s["n_hit_stacks"]), a
+        said = loop_agent.must_say(r.to_dict())
+        if sum(1 for v in s["hit_stages"].values() if v) >= 2:
+            assert any(x.startswith("이 목록의 단계별 굴뚝 수: ") and "표에 보인" not in x for x in said), a
+    assert {"max_ratio", "latest_ratio"} <= set(split), split  # 기간 최고·지금 모두 나눠 센다
+    assert "hit_stages" not in ask_data(pgdb, metric="latest_ratio", stage="초과").summary  # 한 단계 조건은 나누지 않는다
+    assert "hit_stages" not in ask_data(pgdb, metric="latest_ratio", sort="high", limit=5).summary  # 조건 없는 순위
+    said = loop_agent.must_say({"tool": "compose", "rows": [{"stack_key": "a|1", "v": 120.0}], "summary": {"n_hit_stacks": 78, "condition": "위험 이상", "hit_stages": {"초과": 58, "위험": 20}}})
+    assert any(x.startswith("이 목록의 단계별 굴뚝 수: 초과 58곳 · 위험 20곳.") for x in said)  # 행에 단계가 없어도(기간 최고) 전체 수로 말한다
 
 
 def test_law_answer_may_repeat_the_percent_it_was_asked_about():
@@ -785,6 +955,15 @@ def test_trend_names_the_spans_that_were_over():
     assert len(said) == 1 and "12-10 00시, 12-10 02시–12-10 03시, 12-10 05시뿐" in said[0] and "264.8%" in said[0]
 
 
+def test_average_span_also_names_its_highest_cell():
+    """12-15 브리핑: '초과가 든 구간은 12-03 00시(평균 70.3%)'를 '초과 구간 70.3%'로 읽었다 — 구간 안 가장 높은 칸을 함께 적는다."""
+    from app.tools.compose import spans
+
+    rows = [{"g0": "2026-12-03T00:00", "v": 70.3, "top": 192.0, "n_over": 1}, {"g0": "2026-12-03T06:00", "v": 40.0, "top": 60.0, "n_over": 0},
+            {"g0": "2026-12-04T18:00", "v": 61.9, "top": 130.0, "n_over": 2}, {"g0": "2026-12-05T00:00", "v": 63.0, "top": 140.5, "n_over": 1}]
+    assert spans(rows) == ["12-03 00시(평균 70.3%, 가장 높은 칸 192.0%)", "12-04 18시–12-05 00시(평균 61.9–63.0%, 가장 높은 칸 140.5%)"]
+
+
 def test_average_concentration_has_its_own_ratio(pgdb):
     r = call(pgdb, *one("data_query", metric="avg_value", item="nox", period="today"))
     avg = {x["stack_key"]: x["v"] for x in call(pgdb, *one("data_query", metric="avg_ratio", item="nox", period="today")).rows}
@@ -827,7 +1006,7 @@ def test_peak_of_a_flow_comes_with_its_time(pgdb):
 def test_rest_of_a_long_list_is_counted_by_code():
     from app.tools.core import ToolResult
 
-    body = loop_agent._for_model(ToolResult("data", "ok", "초과 굴뚝", [], [{"g0": "가나 굴뚝 1"}], {"n_hit_stacks": 18}), "")
+    body = loop_agent._for_model(ToolResult("data", "ok", "초과 굴뚝", [], [{"g0": f"가나 굴뚝 {i}", "stack_key": f"s{i}"} for i in range(5)], {"n_hit_stacks": 18}), "")
     assert loop_agent.unsupported("외 13곳", body) == [] and loop_agent.unsupported("외 12곳", body) == ["12"]
 
 
@@ -873,7 +1052,7 @@ def test_law_sources_keep_their_original_link(pgdb, loop_on):
     rows = ({"n": 1, "source": "법 제35조", "pages": "", "url": ""}, {"n": 2, "source": "시행령 별표 4", "pages": "1~2", "url": url})
     bd = Fake([_tu("doc_search_law", question="초과부과금 계수")], [{"text": "글"}])
     text = _ask_law(pgdb, bd, "부과계수 알려줘", _law("초과율 168%는 3.0배입니다. [2]", rows))["text"]
-    assert text.endswith(f"근거:\n[2] 시행령 별표 4 · 쪽 1~2 · 원문 {url}") and "법 제35조" not in text  # 인용한 근거만
+    assert text.endswith(f"근거:\n[2] [시행령 별표 4]({url}) · 쪽 1~2") and "법 제35조" not in text  # 인용한 근거만. 주소는 이름 뒤에 숨긴다
 
 
 def test_law_articles_need_a_search(pgdb, loop_on):
@@ -1000,7 +1179,7 @@ def test_law_part_the_model_skipped_is_left_for_the_model_to_search(pgdb, loop_o
     law = _tu("doc_search_law", 2, question="몇 시간 넘으면 벌금", situation=["exceed"])
     bd = Fake([NOW_Q], [_tu("law_part", has=True, part="몇 시간 넘으면 벌금을 내는지")], [law], [SAID])
     out = _ask_law(pgdb, bd, "가나에너지 1번 지금 값이랑 몇 시간 넘으면 벌금이야?", docs)
-    assert len(_checks(bd)) == 1 and _checks(bd)[0]["messages"][0]["content"][0]["text"] == "가나에너지 1번 지금 값이랑 몇 시간 넘으면 벌금이야?"
+    assert len(_checks(bd)) == 1 and _checks(bd)[0]["messages"][0]["content"][0]["text"].endswith("[지금 말]\n가나에너지 1번 지금 값이랑 몇 시간 넘으면 벌금이야?")
     told = str(bd.seen[2]["messages"])
     assert loop_agent.LAW_LEFT.format(part="몇 시간 넘으면 벌금을 내는지") in told and "[아직 조회하지 않은 것]" in told
     assert bd.seen[2]["toolConfig"]["toolChoice"] == {"any": {}}  # 법령을 부르기 전에는 답하지 않는다
@@ -1062,6 +1241,79 @@ def test_law_search_failing_after_the_check_keeps_the_measured_part(pgdb, loop_o
     assert "40.0%" in out["text"] and out["text"].count(loop_agent.LAW_DOWN) == 1 and "과태료" not in out["text"]
 
 
+def test_a_yes_to_the_offered_law_carries_the_previous_turn_to_the_check(pgdb, loop_on, monkeypatch):
+    """12-14 운영: '초과했는데 어떻게 해야해?' → 답이 '어떤 조치를 해야 하는지 알고 싶으신가요?' → '응'. 확인이 '응'만 보고 없다고 해 할 일을 기억으로 썼다."""
+    monkeypatch.setenv("LAW_CHECK", "1")
+    docs = _SeenDocs()
+    law = _tu("doc_search_law", 2, question="배출허용기준 초과 시 해야 할 일", situation=["exceed"])
+    bd = Fake([NOW_Q], [_tu("law_part", has=True, part="NOx 초과 때 해야 할 조치")], [law], [SAID])
+    h = [{"q": "가나에너지 1번 값이 이런데 어떻게 해야해?", "result": "NOx가 초과했습니다. 구체적으로 어떤 조치를 해야 하는지 알고 싶으신가요?"}]
+    out = ask(AskInput(message="응", sub="t", history=h), db=PsycopgDb(pgdb.conn), bedrock=bd, now=NOW, favorites=[], guardrail=None, docs=docs)
+    sent = _checks(bd)[0]["messages"][0]["content"][0]["text"]
+    assert sent.startswith("[앞 대화]\n사용자: 가나에너지 1번 값이 이런데 어떻게 해야해?\n답: ") and "알고 싶으신가요?" in sent and sent.endswith("[지금 말]\n응")
+    assert "[조회 결과]" in sent and sent.index("[앞 대화]") < sent.index("[조회 결과]") < sent.index("[지금 말]")
+    assert loop_agent.LAW_LEFT.format(part="NOx 초과 때 해야 할 조치") in str(bd.seen[2]["messages"])
+    assert docs.asked == ["배출허용기준 초과 시 해야 할 일"] and "명령을 받습니다. [1]" in out["text"]
+
+
+def test_the_check_reads_the_situation_from_the_lookup(pgdb, loop_on, monkeypatch):
+    """12-14 실측: '…굴뚝 값이 이런데 어떻게 해야해?'의 초과는 말이 아니라 조회 결과에 있다. 확인이 결과를 보지 못해 '없음'이라 했다."""
+    monkeypatch.setenv("LAW_CHECK", "1")
+    bd = Fake([NOW_Q], [_tu("law_part", has=False, part="")], [SAID])
+    _ask_law(pgdb, bd, "가나에너지 1번 값이 이런데 어떻게 해야해?", _SeenDocs())
+    sent = _checks(bd)[0]["messages"][0]["content"][0]["text"]
+    assert sent.startswith("[조회 결과]\n") and "가나에너지" in sent.split("[지금 말]")[0] and sent.endswith("[지금 말]\n가나에너지 1번 값이 이런데 어떻게 해야해?")
+    assert "40.0%" in sent and "background" not in sent and "[앞 대화]" not in sent and len(sent.split("[지금 말]")[0]) <= loop_agent.SEEN_MAX + 20
+
+
+def test_law_question_is_defined_once_for_the_model_and_the_check():
+    """법령 질문의 정의는 한 곳(app/law_check). 운영 메인(app/loop_tools의 doc_search_law)·옛 경로 규칙 5(app/prompt)·확인이 같은 글을 쓴다(12-14)."""
+    from app import law_check, loop_tools
+    from app.prompt import SYSTEM as OLD
+
+    law = next(t["toolSpec"]["description"] for t in loop_tools.tool_specs() if t["toolSpec"]["name"] == "doc_search_law")
+    assert law_check.LAW_USE in law and law_check.LAW_USE in law_check.SYSTEM
+    for d in (law_check.LAW_ASKS, law_check.LAW_SITUATION):
+        assert d in OLD
+    assert law_check.LAW_SITUATION in law_check.SYSTEM
+
+
+def test_the_lookup_only_explains_pointing_words_not_the_question():
+    """12-14 2·3회차: '포항시에 주의 이상인 굴뚝 있어?'·'내 사업장 중에 기준 넘은 곳 있어?'에서 결과의 초과만 보고 '법령 있음'이라 했다."""
+    from app import law_check
+
+    assert "기준 넘은 곳" in law_check.SYSTEM.split("법령 부분이 아닌 것:")[1].split("\n")[0]
+    assert "초과·미수신이 있다는 것만으로는 법령 부분이 아니다" in law_check.SYSTEM
+    assert "앞 답이 조치·처분·의무를 알려 줄지 물었을 때만" in law_check.SYSTEM
+
+
+def test_answer_boundaries_live_where_the_model_reads_them():
+    """12-14 프롬프트 검사: 법령·할 일은 법령 결과로만(C1·S1), 결과로 가를 수 없는 평가 금지(C6·R4), 물은 것 모두(C3), 단계가 섞이면 단계별 수(S4)."""
+    from app import loop_tools
+
+    law = next(t["toolSpec"]["description"] for t in loop_tools.tool_specs() if t["toolSpec"]["name"] == "doc_search_law")
+    assert "답 글에는 법령·해야 할 일을 쓰지 않는다" in law
+    assert "물은 것부터 모두 말하고" in loop_agent.SYSTEM and "결과에 없는 숫자·비교·평가는 만들거나 짐작하지 않는다" in loop_agent.SYSTEM
+    assert "단계가 섞였으면 단계별 수" in loop_agent.WRITE_NOW
+
+
+def test_a_mixed_stage_list_is_counted_by_stage():
+    rows = [{"stack_key": k, "grade": g, "subject": k} for k, g in
+            [("a|1", "초과"), ("a|1", "위험"), ("b|2", "초과"), ("c|3", "위험"), ("d|4", "위험")]]
+    said = loop_agent.must_say({"tool": "compose", "rows": rows, "summary": {"n_hit_stacks": 4}})
+    assert any(x.startswith("이 목록의 단계별 굴뚝 수: 초과 2곳 · 위험 2곳.") for x in said)
+    said = loop_agent.must_say({"tool": "compose", "rows": rows, "summary": {"n_hit_stacks": 22}})
+    assert any("(표에 보인 4곳 기준)" in x for x in said)
+    whole = {"초과": 3, "위험": 2, "경고": 0, "주의": 1, "정상": 230, "값 없음": 102}  # 조건 없이 범위 전체를 본 목록: 보인 행이 아니라 전체 수(12-14 G24 '정상 21곳')
+    said = loop_agent.must_say({"tool": "compose", "rows": rows, "summary": {"n_hit_stacks": 265, "stage_counts": whole}})
+    assert any(x.startswith("이 목록의 단계별 굴뚝 수: 초과 3곳 · 위험 2곳 · 주의 1곳 · 정상 230곳.") for x in said)
+    said = loop_agent.must_say({"tool": "compose", "rows": rows, "summary": {"n_hit_stacks": 22, "stage_counts": whole, "condition": "위험 이상"}})
+    assert any("(표에 보인 4곳 기준)" in x for x in said)  # 조건으로 거른 목록의 전체 수는 범위 전체 수와 다르다
+    one =[{"stack_key": "a|1", "grade": "초과", "subject": "a"}, {"stack_key": "b|2", "grade": "초과", "subject": "b"}]
+    assert not any("단계별" in x for x in loop_agent.must_say({"tool": "compose", "rows": one, "summary": {}}))  # 한 단계뿐이면 붙이지 않는다
+    assert not any("단계별" in x for x in loop_agent.must_say({"tool": "compose", "rows": [{"item": "nox"}], "summary": {}}))  # 단계 없는 결과
+
+
 def test_check_reads_only_the_forced_tool():
     from app import law_check
 
@@ -1077,6 +1329,7 @@ def test_check_reads_only_the_forced_tool():
     assert law_check.check(One({"has": True, "part": ""}), "m", "지금 값과 벌금")[0] == "지금 값과 벌금"  # 부분을 비우면 질문 전체로 찾는다
     assert law_check.check(One({"has": "true", "part": "벌금"}), "m", "q")[0] == ""  # 참·거짓이 아니면 없는 것으로 본다
     assert law_check.check(One({}), "m", "q")[0] == ""
+    assert law_check.check(One({"has": True, "part": ""}), "m", "응", before="사용자: 어떻게 해야해?\n답: 알고 싶으신가요?")[0] == "응"  # 앞 대화는 판단에만 쓰고 찾을 말로 돌려주지 않는다
 
 
 def test_flow_ends_with_one_summary_line(pgdb, loop_on):
@@ -1086,3 +1339,12 @@ def test_flow_ends_with_one_summary_line(pgdb, loop_on):
     assert last["stage"] == "요약" and last["detail"].startswith("Bedrock 2회 · 입력 20토큰(캐시 읽기 0) · 출력 10토큰 · 도구 1회 · ")
     assert "· 상태 ok · 약 $" in last["detail"] and len(out["trace"]["ms"]) == len(out["trace"]["steps"])
     assert sum(1 for x in out["trace"]["steps"] if x["stage"] == "요약") == 1
+
+
+def test_value_peak_time_column_is_a_time_not_a_concentration():
+    """12-15 팀 리뷰: if·else가 주석 안으로 들어가 value+peak_time 열이 '농도 가장 높던 시각'(단위 붙음)으로 나왔다."""
+    from app.tools.compose import _value_label
+
+    assert _value_label("value", "peak_time", "ppm") == ("가장 높던 시각", None)
+    assert _value_label("ratio", "peak_time", "ppm") == ("가장 높던 시각", None)
+    assert _value_label("value", "max", "ppm")[1] == "ppm" and _value_label("value", "max", "ppm")[0].startswith("농도 ")

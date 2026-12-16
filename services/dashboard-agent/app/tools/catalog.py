@@ -158,6 +158,8 @@ def check(cat: Catalog, card: dict, args: dict) -> list[str]:
             if n != n or (lo is not None and n < lo) or (hi is not None and n > hi):  # n != n: NaN
                 rng = f"{lo}~{hi} 사이" if lo is not None and hi is not None else (f"{lo} 이상" if lo is not None else "숫자")
                 problems.append(f"{d['label']}{josa(d['label'], '은는')} {rng}의 숫자여야 합니다.")
+            elif d.get("choices") and f"{n:g}" not in {c["id"] for c in d["choices"]}:  # 고르는 숫자(12-14: 몇 곳·몇 %)
+                problems.append(f"'{d['label']}' 값이 올바르지 않습니다.")
         elif t == "date" and not _DATE.match(str(v)):
             problems.append(f"{d['label']}{josa(d['label'], '은는')} YYYY-MM-DD 형식이어야 합니다.")
         elif t == "datetime" and not _DATETIME.match(str(v)):
@@ -219,6 +221,8 @@ def prepare(plan: dict, cat: Catalog | None = None) -> Prepared:
     if card["readiness"] != "ready" or not card.get("tool"):
         return Prepared(card_id, card["engine"], None, status="unsupported", notices=[f"{card.get('waitFor') or '다른 팀의 결과'}가 오면 실행됩니다."])
     args = with_defaults(card, {k: v for k, v in args.items() if not _empty(v)})
+    if isinstance(args.get("region"), str):
+        args["region"] = region_choice(cat, args["region"])
     problems = check(cat, card, args)
     if problems:
         return Prepared(card_id, card["engine"], None, args, "error", [*problems, *_stale(cat, plan)])
@@ -229,6 +233,21 @@ def prepare(plan: dict, cat: Catalog | None = None) -> Prepared:
             kept[cs["slot"]] = int(n) if n.is_integer() else n
     tool, call_args = route(card, kept)
     return Prepared(card_id, card["engine"], tool, call_args, card_args=kept, key=plan_key(card_id, kept))
+
+
+def region_choice(cat: Catalog, value: str) -> str:
+    """지역 값을 카드 선택지(시도 전체 이름)로 맞춘다(12-14: 지역 칸이 시도 고르기가 됨). '경기'·'울산'처럼 줄인 이름을 쓰던
+    예전 계획·꼬리물기·에이전트가 채운 폼이 그대로 열리게 한다. 모르는 값은 그대로 두어 검사에서 막힌다."""
+    from app.site_names import SIDO_SHORT
+
+    v = value.strip()
+    ids = [c["id"] for c in (cat.slots.get("region") or {}).get("choices") or []]
+    if v in ids or not ids:
+        return v
+    for full in ids:
+        if v in SIDO_SHORT.get(full, ()) or full.startswith(v) and len(v) >= 2:
+            return full
+    return v
 
 
 def _slot(card: dict, name: str) -> dict:

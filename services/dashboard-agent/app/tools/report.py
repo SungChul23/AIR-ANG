@@ -486,7 +486,7 @@ def complaint_sheet(db: Db, scope: Scope, item: str, period: Period, as_of: date
     if scope.kind != "site":
         raise ValueError("사업장 하나를 정해야 합니다.")
     agg = _aggregate(db, scope, period, (item,))
-    title = f"{scope.label} {ITEM_LABEL[item]} 민원 대응 자료"
+    title = f"{scope.label} {ITEM_LABEL[item]} 사업장 자료"
     meta = _meta(period, as_of)
     cols = [col("subject", "굴뚝"), col("peak_value", "최고값", unit_of(item)), col("peak_at", "최고값 시각"), col("limit", "허용기준", unit_of(item)), col("peak_ratio_pct", "기준 대비 최고", "%"),
             col("n_ok", "정상 칸"), col("n_excluded", "상태로 빠진 칸"), col("n_missing", "행 없음 칸"), col("last_ok", "마지막 정상 수신")]

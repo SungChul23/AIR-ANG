@@ -65,7 +65,7 @@ def now_status(db: Db, scope: Scope, items: list[str], as_of: datetime | None) -
     out.sort(key=lambda x: (x["ratio_pct"] is None, -(x["ratio_pct"] or 0), x["subject"], x["order"]))
     for x in out:
         x.pop("order")
-    cols = [col("subject", "굴뚝"), col("item", "물질"), col("value", "측정값"), col("unit", "단위"), col("limit_value", "허용기준"), col("ratio_pct", "기준 대비", "%"),
+    cols = [col("subject", "굴뚝"), col("item", "물질"), col("value", "농도"), col("unit", "단위"), col("limit_value", "허용기준"), col("ratio_pct", "기준 대비", "%"),
             col("grade", "단계"), col("state", "측정 상태"), col("at", "측정 시각")]
     if any(x["last_ok"] for x in out):
         cols.append(col("last_ok", "마지막 정상 값"))

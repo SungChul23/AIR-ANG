@@ -10,6 +10,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
+from itertools import pairwise
 from typing import Any, Protocol
 
 SLOT = timedelta(minutes=30)
@@ -66,6 +67,19 @@ EXCEED_PCT = 100.0
 EXCEED_SQL = ">= 100"
 NOT_EXCEED_SQL = "< 100"
 GRADE_RANK = {"정상": 0, "주의": 1, "경고": 2, "위험": 3, "초과": 4}
+
+
+def _stage_text() -> str:
+    """모델이 읽는 단계 정의(도구 칸 설명과 결과 배경이 같이 쓴다). 문턱(GRADES)에서 만든다(12-14: 단계를 고를 때 뜻을 몰라 '초과'를 위험 이상으로 불렀다)."""
+    lows = sorted(GRADES, key=lambda g: g[1])  # 주의 → 초과
+    each = [f"정상 {lows[0][1]:g}% 미만"]
+    for (name, low), (_up, high) in pairwise(lows):
+        each.append(f"{name} {low:g}% 이상 {high:g}% 미만" + ("(아직 기준을 넘지 않음)" if high == EXCEED_PCT else ""))
+    each.append(f"초과 {EXCEED_PCT:g}% 이상(기준에 닿았거나 넘음)")
+    return "단계는 허용기준 대비 %로 정한다: " + ", ".join(each) + ". 굴뚝의 단계는 재는 물질 중 가장 높은 단계 하나다."
+
+
+STAGE_TEXT = _stage_text()
 
 
 def is_exceed(ratio: float | None) -> bool:

@@ -15,6 +15,7 @@ from app.tools.core import (
     ALL_ITEMS,
     EXCEED_SQL,
     ITEM_LABEL,
+    LATEST_LABEL,
     SLOT,
     Db,
     Meta,
@@ -343,7 +344,8 @@ def site_stacks(db: Db, scope: Scope, item: str, period: Period, measure: str, a
         """,
         [item, period.start, period.end, ids],
     )
-    word = {"max": "최댓값", "mean": "평균", "min": "최솟값"}[measure]
+    one = period.label == LATEST_LABEL  # 가장 최근 한 칸: 평균·최댓값이 아니라 그 칸의 값이다(12-14 '굴뚝별 평균'이 어색했다)
+    word = "지금 값" if one else {"max": "최댓값", "mean": "평균", "min": "최솟값"}[measure]
     out = [
         {
             "subject": f"{r['site_name']} 굴뚝 {r['stack_code']}" if many else f"굴뚝 {r['stack_code']}",
@@ -358,7 +360,7 @@ def site_stacks(db: Db, scope: Scope, item: str, period: Period, measure: str, a
     ]
     res = ToolResult(
         "site_stacks", "ok" if out else "empty", f"{scope.label} {ITEM_LABEL[item]} 굴뚝별 {word}",
-        [col("subject", "굴뚝"), col("value", word, unit_of(item)), col("max_ratio_pct", "기준 대비 최대", "%"), col("n_used", "사용 건수"), col("limit_value", "허용기준", unit_of(item)), col("note", "비고")],
+        [col("subject", "굴뚝"), col("value", word, unit_of(item)), col("max_ratio_pct", "기준 대비" if one else "기준 대비 최대", "%"), col("n_used", "사용 건수"), col("limit_value", "허용기준", unit_of(item)), col("note", "비고")],
         out, {"measure": measure, "n_stacks": len(out)}, _meta(item, period, as_of),
     )
     if not out:

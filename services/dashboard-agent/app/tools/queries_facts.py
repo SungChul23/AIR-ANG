@@ -282,7 +282,9 @@ def missing(db: Db, scope: Scope, items: list[str], period: Period, as_of: datet
         return ToolResult("missing", "ok", title, cols, out, summary, meta, notices=[notice])
     x = out[0]
     how = {"times": "가장 자주", "total": "가장 많은 칸에서", "longest": "가장 오래"}[order]
-    summary["line"] = (f"{rate_line}{how} {'그랬던' if reason else '값이 빈'} 곳은 {x['place']}{' ' + x['item'] if 'item' in x else ''}로 {x['n_times']}번, {x['n_slots']}칸(기간의 {x['rate']:g}%), 가장 길게 {_hours(x['longest'])}입니다. "
+    # 묶은 곳은 합계임을 이름에 붙이고, 횟수는 이름과 떼어 쓴다(12-15 R03: '평택사업장로 75번'을 '75번 굴뚝'으로 옮겼다)
+    who = f"{x['place']} {x['item']}" if "item" in x else f"{x['place']}(굴뚝 {x['n_stacks']}곳 합계)"
+    summary["line"] = (f"{rate_line}{how} {'그랬던' if reason else '값이 빈'} 곳은 {who}입니다. 횟수 {x['n_times']}번, {x['n_slots']}칸(기간의 {x['rate']:g}%), 가장 길게 {_hours(x['longest'])}입니다. "
                        f"{word + '인 칸' if reason else word}이 있던 굴뚝은 {n_st}곳{'' if reason else ', 물질 하나라도 기간 내내 값이 없던 굴뚝은 ' + str(summary['n_silent_stacks']) + '곳'}입니다. "
                        f"상태별로 나누면 {each}입니다(한 굴뚝이 여러 상태에 들 수 있음). 자료를 보내지 않은 것은 미수신이고, 가동중지·점검·보수는 따로 봅니다.")
     return ToolResult("missing", "ok", title, cols, out, summary, meta, notices=[notice])
@@ -356,8 +358,10 @@ def stages(db: Db, scope: Scope, items: list[str], period: Period, as_of: dateti
     """단계별 굴뚝 수(두 시점 비교 가능), 또는 정상·값 없음·'몇 % 미만이던' 굴뚝 목록."""
     meta = _meta(items, period, as_of)
     rows = stack_stages(db, scope, items, period, peak=below is not None)
+    if stage and by and not period_b:
+        return _stage_by_place(rows, scope, items, meta, by, stage, or_above)
     if (stage or below is not None) and not period_b:
-        return _stage_list(rows, scope, items, period, meta, stage, below, sort, top_n)
+        return _stage_list(rows, scope, items, period, meta, stage, or_above, below, sort, top_n)
     old = stack_stages(db, scope, items, period_b, peak=False) if period_b else []
 
     def count(rs: list[dict]) -> dict[str, dict[str, int]]:
@@ -394,17 +398,39 @@ def stages(db: Db, scope: Scope, items: list[str], period: Period, as_of: dateti
     return ToolResult("stages", "ok" if rows else "empty", f"{scope.label} 단계별 굴뚝 수", cols, out, {**summary, "line": line}, meta, notices=[STAGE_NOTE])
 
 
-def _stage_list(rows: list[dict], scope: Scope, items: list[str], period: Period, meta: Meta, stage: str | None, below: float | None, sort: str, top_n: int | None) -> ToolResult:
+def _stage_by_place(rows: list[dict], scope: Scope, items: list[str], meta: Meta, by: str, stage: str, or_above: bool) -> ToolResult:
+    """장소별로 그 단계(이상)인 굴뚝 수. 굴뚝마다 가장 높은 단계 하나로 세므로 장소별 수를 더하면 전체 수와 같다."""
+    pick = STAGES[: STAGES.index(stage) + 1] if or_above else (stage,)
+    label = f"{stage}{' 이상' if or_above else ''}"
+    got: dict[str, dict[str, int]] = defaultdict(lambda: dict.fromkeys(pick, 0))
+    for r in rows:
+        if r["stage"] in pick:
+            got[PLACES[by][1](r)][r["stage"]] += 1
+    rank = sorted(got, key=lambda k: (-sum(got[k].values()), *(-got[k][s] for s in pick), k))
+    n_hit = sum(sum(v.values()) for v in got.values())
+    out = [{"place": k, "n_hit": sum(got[k].values()), **{f"s{STAGES.index(s)}": got[k][s] for s in pick}} for k in rank[:MAX_ROWS]]
+    cols = [col("place", PLACES[by][0]), col("n_hit", label, "곳"), *([col(f"s{STAGES.index(s)}", s, "곳") for s in pick] if len(pick) > 1 else [])]
+    each = " · ".join(f"{k} {sum(got[k].values())}곳" + (f"({'·'.join(f'{s} {got[k][s]}' for s in pick if got[k][s])})" if len(pick) > 1 else "") for k in rank[:MAX_ROWS])
+    line = f"굴뚝 {len(rows)}곳 중 {label}인 곳은 {n_hit}곳" + (f"이고, {PLACES[by][0]}별로 {each}입니다." if n_hit else "입니다.")
+    if len(rank) > MAX_ROWS:
+        line += f" 표는 많은 순서로 앞 {MAX_ROWS}곳만 보입니다(전체 {len(rank)}곳)."
+    summary = {"line": line, "n_stacks": len(rows), "n_hit_stacks": n_hit, "n_places": len(rank), "n_rows_total": len(rank),
+               **{f"n_{s}": sum(v[s] for v in got.values()) for s in pick}}
+    return ToolResult("stages", "ok" if n_hit else "empty", f"{scope.label} {_items_label(items)} {PLACES[by][0]}별 {label} 굴뚝 수", cols, out, summary, meta, notices=[STAGE_NOTE])
+
+
+def _stage_list(rows: list[dict], scope: Scope, items: list[str], period: Period, meta: Meta, stage: str | None, or_above: bool, below: float | None, sort: str, top_n: int | None) -> ToolResult:
     if below is not None:
         hit = [r for r in rows if r["ratio"] is not None and r["ratio"] < below and r["n_known"] == r["n_items"]]
         part = sum(1 for r in rows if r["ratio"] is not None and r["ratio"] < below and r["n_known"] < r["n_items"])
         over = sum(1 for r in rows if r["ratio"] is not None and r["ratio"] >= below)
         label = f"내내 기준 대비 {below:g}% 미만"
-        rest = f"{below:g}% 이상이 있던 곳 {over}곳, 일부 물질의 값이 없어 뺀 곳 {part}곳, 값이 없는 곳 {sum(1 for r in rows if r['ratio'] is None)}곳"
+        out_of = {f"{below:g}% 이상이 있던 곳": over, "일부 물질의 값이 없어 뺀 곳": part, "값이 없는 곳": sum(1 for r in rows if r["ratio"] is None)}
         note = "정상으로 측정된 칸만 봤습니다. 기간 중 값이 빈 칸의 상태는 알 수 없습니다."
     else:
-        hit, label = [r for r in rows if r["stage"] == stage], str(stage)
-        rest = ", ".join(f"{s} {n}곳" for s in STAGES if s != stage and (n := sum(1 for r in rows if r["stage"] == s)))
+        pick = STAGES[: STAGES.index(str(stage)) + 1] if or_above else (stage,)
+        hit, label = [r for r in rows if r["stage"] in pick], f"{stage}{' 이상' if or_above else ''}"
+        out_of = {s: n for s in STAGES if s not in pick and (n := sum(1 for r in rows if r["stage"] == s))}
         note = STAGE_NOTE
     hit.sort(key=lambda r: ((r["ratio"] is None), (r["ratio"] or 0) * (1 if sort == "low" else -1), r["stack_key"]))
     out = [{"place": _name(r), "stack_key": r["stack_key"], "site_id": r["site_id"], "stage": r["stage"], "top_item": ITEM_LABEL.get(r["top_item"] or ""), "ratio": _pct(r["ratio"]),
@@ -412,9 +438,13 @@ def _stage_list(rows: list[dict], scope: Scope, items: list[str], period: Period
     cols = [col("place", "굴뚝"), col("stage", "단계"), col("top_item", "가장 높은 물질"), col("ratio", "기준 대비" if below is None else "기간 최고 기준 대비", "%"), col("at", "측정 시각")]
     if any(x["unknown"] for x in out):
         cols.append(col("unknown", "값이나 기준이 없는 물질"))
-    summary = {"line": f"굴뚝 {len(rows)}곳 중 {label}인 곳은 {len(hit)}곳입니다. 나머지는 {rest or '없습니다'}.", "n_stacks": len(rows), "n_hit_stacks": len(hit), "n_hit_sites": len({r["site_id"] for r in hit}),
-               "n_rows_total": len(hit)}
-    if stage in STAGES[1:4]:  # 이 목록에 없는 더 높은 단계(12-10: 위험만 보고 99.4%를 '가장 초과한 곳'이라고 했다)
+    rest = ", ".join(f"{k} {n}곳" for k, n in out_of.items() if n or below is not None)
+    # 조건에 들지 않은 곳은 글 한 줄이 아니라 칸으로도 준다(12-15 R21: 글의 '나머지'에 든 37곳·575곳을 '이 중에는'으로 옮겨 적었다)
+    summary = {"line": f"굴뚝 {len(rows)}곳 중 {label}인 곳은 {len(hit)}곳입니다. 조건에 들지 않은 곳은 {rest or '없습니다'}.", "n_stacks": len(rows), "n_hit_stacks": len(hit),
+               "n_hit_sites": len({r["site_id"] for r in hit}), "n_rows_total": len(hit), "not_hit": out_of}
+    if below is None and or_above and len(pick) > 1:  # '~ 이상' 목록의 단계별 수(전체로. 표는 40곳뿐이다)
+        summary["hit_stages"] = {s: sum(1 for r in hit if r["stage"] == s) for s in pick}
+    if stage in STAGES[1:4] and not or_above:  # 이 목록에 없는 더 높은 단계(12-10: 위험만 보고 99.4%를 '가장 초과한 곳'이라고 했다)
         summary["higher"] = {s: n for s in STAGES[: STAGES.index(stage)] if (n := sum(1 for r in rows if r["stage"] == s))}
     return ToolResult("stages", "ok" if hit else "empty", f"{scope.label} {_items_label(items)} {label} 굴뚝", cols, out, summary, meta, notices=[note])
 
@@ -443,19 +473,29 @@ def needs_check(db: Db, scope: Scope, items: list[str], period: Period, as_of: d
             x.update(extra, why=x["why"] + " + AI 사전 예측")
             continue
         m = now.get((d["stack_key"], d["item"]))
-        ai_only.append({"place": _name(d), "stack_key": d["stack_key"], "site_id": d["site_id"], "item": ITEM_LABEL[d["item"]], "why": "AI 사전 예측", "grade": grade_of(float(m["ratio_pct"])) if m else None,
+        # 실측 단계는 비운다: 위험 아래인 실측 단계(경고·주의)를 AI가 예측한 단계로 읽었다(12-14 G22). 실측 %는 그대로 둔다
+        ai_only.append({"place": _name(d), "stack_key": d["stack_key"], "site_id": d["site_id"], "item": ITEM_LABEL[d["item"]], "why": "AI 사전 예측", "grade": None,
                         "ratio": _pct(m["ratio_pct"]) if m else None, "at": m["measured_at"] if m else None, **extra})
     out.sort(key=lambda x: (-x["ratio"], x["stack_key"]))
     ai_only.sort(key=lambda x: (-(x["prob"] or 0), x["stack_key"]))
-    n_ai = len({x["stack_key"] for x in ai_only})
+    real_stage: dict[str, str] = {}  # 굴뚝마다 실측 단계 중 가장 높은 것 하나(초과·위험)
+    for x in out:
+        if x["stack_key"] not in real_stage or GRADE_RANK[x["grade"]] > GRADE_RANK[real_stage[x["stack_key"]]]:
+            real_stage[x["stack_key"]] = x["grade"]
+    by_stage = {s: n for s in ("초과", "위험") if (n := sum(1 for g in real_stage.values() if g == s))}
+    n_ai = len({x["stack_key"] for x in ai_only} - set(real_stage))  # AI 예측만 있는 굴뚝(실측 위험 이상인 굴뚝은 다른 물질의 예측이 있어도 실측으로 센다)
     both = [*out, *ai_only]
     half = MAX_ROWS - min(len(ai_only), MAX_ROWS // 2)  # 실측이 많아도 AI 예측이 표에서 빠지지 않게
     shown = [*out[:half], *ai_only[: MAX_ROWS - min(len(out), half)]]
     cols = [col("place", "굴뚝"), col("item", "물질"), col("why", "확인할 이유"), col("ratio", "최신 실측 기준 대비", "%"), col("grade", "실측 단계"), col("at", "실측 시각"), col("ai_ratio", "AI 판정 때 기준 대비", "%"), col("prob", "60분 안 90% 진입 점수", "%")]
     n_all = len({x["stack_key"] for x in both})
     top = f" 실측이 가장 높은 곳은 {out[0]['place']} {out[0]['item']} {out[0]['ratio']:g}%({out[0]['why']})입니다." if out else ""
-    summary = {"line": f"확인이 필요한 굴뚝은 {n_all}곳입니다: 실측 위험 이상 {n_real}곳, AI 사전 예측만 있는 곳 {len({x['stack_key'] for x in ai_only} - {x['stack_key'] for x in out})}곳.{top}" if both else "지금 실측 위험 이상이거나 AI가 위험 진입을 예측한 굴뚝은 없습니다.",
-               "n_hit_stacks": n_all, "n_hit_sites": len({x["site_id"] for x in both}), "n_measured": n_real, "n_ai_only": n_ai, "n_rows_total": len(both)}
+    real = f"실측 위험 이상 {n_real}곳" + (f"({' · '.join(f'{s} {n}곳' for s, n in by_stage.items())})" if by_stage else "")
+    ai_part = f"AI 사전 예측만 있는 곳 {n_ai}곳(지금 실측은 위험 아래이고, 60분 안에 기준의 90%에 들어설 것으로 예측됨)" if n_ai else "AI 사전 예측만 있는 곳 0곳"
+    cut = f" 표는 {len(shown)}줄만 보입니다(전체 {len(both)}줄). 수는 이 문장의 수를 씁니다." if len(shown) < len(both) else ""
+    summary = {"line": f"확인이 필요한 굴뚝은 {n_all}곳입니다: {real}, {ai_part}.{top}{cut}" if both else "지금 실측 위험 이상이거나 AI가 위험 진입을 예측한 굴뚝은 없습니다.",
+               "n_hit_stacks": n_all, "n_hit_sites": len({x["site_id"] for x in both}), "n_measured": n_real, **{f"n_measured_{s}": n for s, n in by_stage.items()}, "n_ai_only": n_ai,
+               "n_rows_total": len(both)}
     notices = ["실측은 측정 물질 전체, AI 사전 예측은 NOx·SOx만 있습니다. 예측은 60분 안에 기준의 90%에 들어설지에 대한 참고값입니다."]
     if ai_at is None:
         notices.append("AI 판정 자료가 없어 실측만 봤습니다.")

@@ -310,7 +310,14 @@ def _decision_lines(r: ToolResult) -> list[str]:
             out.append(f"{x['stack']} · {x['item']}: AI 사전 예측 — {when} {_pct(x['ratio_pct'])}(실측)이지만 모델이 60분 안 기준 90% 진입을 예측했습니다"
                        f"(진입 점수 {score}, 모델 참고){pred}{now_obs}")
             continue
-        out.append(f"{x['stack']} · {x['item']}: {x.get('stage_label') or x['stage']} — {x['rule']}. {when} 비율 {_pct(x['ratio_pct'])}(실측) · 60분 안 진입 점수 {score}(모델 참고){pred}{now_obs}")
+        # 12-15 A-8: 진입 점수는 90% 아래에서만 낸다 — 판정 때 이미 위험·초과면 그 부분을 빼고, 점수가 없으면 괄호를 겹치지 않는다
+        if x.get("stage") in ("위험", "초과"):
+            got = ""
+        elif str(score).startswith("예측 없음"):
+            got = f" · 60분 안 진입 점수 {score.replace('예측 없음', '없음', 1)}"
+        else:
+            got = f" · 60분 안 진입 점수 {score}(모델 참고)"
+        out.append(f"{x['stack']} · {x['item']}: {x.get('stage_label') or x['stage']} — {x['rule']}. {when} 비율 {_pct(x['ratio_pct'])}(실측){got}{pred}{now_obs}")
     if len(r.rows) > 8:
         out.append(f"(나머지 {len(r.rows) - 8}건은 표에)")
     models = ", ".join(s.get("model_ids") or []) or "없음"
@@ -719,15 +726,20 @@ def render(r: ToolResult) -> str:
             lines += _decision_lines(r)
     elif r.tool == "forecast":
         if r.status == "ok" and s.get("entry"):
-            x = r.rows[0]
-            lines.append(f"60분 안에 위험(기준의 90%)에 들어설 것으로 예측한 굴뚝은 {s['n_ai_warn']}곳입니다(이미 위험·초과인 곳은 뺌). "
-                         f"점수가 가장 높은 곳은 {x['stack']} {x['item']}(진입 점수 {x['score']}, 판정 때 실측 {_n(x['ratio_pct'], 1)}%)입니다.")
+            ai = [x for x in r.rows if x.get("group") != "곧 초과 예측"]
+            soon = [x for x in r.rows if x.get("group") == "곧 초과 예측"]
+            lines.append(f"60분 안에 위험(기준의 90%)에 들어설 것으로 예측한 굴뚝은 {s['n_ai_warn']}곳입니다(이미 위험·초과인 곳은 이 수에서 뺌)."
+                         + (f" 점수가 가장 높은 곳은 {ai[0]['stack']} {ai[0]['item']}(진입 점수 {ai[0]['score']}, 판정 때 실측 {_n(ai[0]['ratio_pct'], 1)}%)입니다." if ai else ""))
+            if soon:  # 12-15: 지금 90~100%인데 60분 뒤 예측 비율이 100% 이상(점수 없음)
+                lines.append(f"지금 위험(90~100%)인데 60분 뒤 초과로 예측한 굴뚝은 {len(soon)}곳입니다: "
+                             + ", ".join(f"{x['stack']} {x['item']}(지금 {_n(x['ratio_pct'], 1)}% → 60분 뒤 예측 {_n(x['pred_pct'], 1)}%)" for x in soon[:3])
+                             + (f" 외 {len(soon) - 3}곳" if len(soon) > 3 else "") + ".")
             lines += [n for n in r.notices if n not in lines]
         elif r.status == "ok":
             lines.append(
                 f"{r.meta.item} 주의 이상 {s['n_alert']}곳(실측)" + (f", AI 사전 예측 {s['n_ai_warn']}곳(모델이 60분 안 기준 90% 진입 예측)" if s.get("n_ai_warn") else "")
-                + f", 60분 안 진입 확률 {s['threshold_pct']}% 이상 {s['n_prob']}곳(모델 추정, 참고)입니다. "
-                f"(표 {len(r.rows)}곳, 단계·확률 높은 순)"
+                + f", 60분 안 진입 점수 {s['threshold_pct']}% 이상 {s['n_prob']}곳(모델 참고)입니다. "
+                f"(표 {len(r.rows)}곳, 단계·점수 높은 순)"
             )
     elif r.tool == "find":
         if r.rows:

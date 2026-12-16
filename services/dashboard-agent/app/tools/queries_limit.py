@@ -85,7 +85,7 @@ def limit_status(db: Db, scope: Scope, item: str, period: Period, focus: str | N
     if focus not in FOCUS:
         raise ValueError(f"지원하지 않는 보기입니다: {focus}")
     if condition not in ("exceed", "near"):
-        raise ValueError("조건은 초과·근접 중 하나입니다. 주의·경고 같은 판정 단계는 '곧 넘을 곳(AI 판정)'에서 봅니다.")
+        raise ValueError("조건은 초과·근접 중 하나입니다. 주의·경고 같은 판정 단계는 'AI 판정 상태'(굴뚝·사업장 하나)에서, 곧 위험해질 곳은 'AI 사전 예측'에서 봅니다.")
     near = float(threshold or NEAR_PCT)
     where, sp = scope.sql()
     base = [item, period.start, period.end]

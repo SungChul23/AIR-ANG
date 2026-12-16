@@ -13,6 +13,7 @@ import json
 import re
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 from app import rag_query as rq
 
@@ -28,13 +29,25 @@ TMS_RULE = ("rule", "별표8", "span:3. 굴뚝 원격감시체계 관제센터�
 OVER_STEPS = ("rule", "별표36", "row:2.가.7")
 # 측정자료를 보내지 않은 경우의 처분: 검색은 '고의로 작동하지 않음'·'고장 방치'의 다른 단계를 가져와 그것으로 답했다(12-10 운영 6건)
 NOT_SENT = ("rule", "별표36", "row:2.나.6")
+# 초과 뒤 사업자가 할 일(시행령): 명령을 받으면 15일 안에 개선계획서(제21조①), 이행하면 지체 없이 보고(제22조①),
+# 명령 전이라도 초과했거나 우려가 있으면 스스로 계획서를 내고 개선할 수 있다(제21조④). 12-12 실측 N3: '보고 의무'를 물었는데 ①만 있어 이행 보고를 못 말했다
+AFTER_EXCEED = [("decree", "제21조", "1"), ("decree", "제22조", "1"), ("decree", "제21조", "4")]
 ROWS36 = Path(__file__).with_name("law_data") / "annex36_rows.json"
+# 과태료(시행령 별표 15)도 칸 이름을 붙인 행(law_data/annex15_rows.json)으로 넣는다. 지식 기반 문서는 표 전체(5쪽, 자동차·냉매 행이 대부분)가
+# 한 조각이라 '별표 15 과태료 기준'에 일반기준만 답하고 금액은 '별표에 정해져 있다'고 했다(12-14 브리핑 실측). 배출시설·측정기기 행만 둔다
+ROWS15 = Path(__file__).with_name("law_data") / "annex15_rows.json"
+ROW_FILES = {("rule", "별표36"): ROWS36, ("decree", "별표15"): ROWS15}
+FINE_GENERAL = ("decree", "별표15", "span:1. 일반기준|다. 부과권자|제1호가목·나목(가중 기준)")
+FINE_TMS = ("decree", "별표15", "rows:tms")  # 굴뚝 자동측정기기(법 제32조·제32조의2) 행
+# 질문이 문서를 지목하면(시행령 별표 15) 그 문서의 지식 기반 조각과 함께 반드시 넣을 마디
+NAMED = {"air-decree_appx-15": [FINE_GENERAL, FINE_TMS]}
+TAG_LABEL = {"tms": "굴뚝 자동측정기기 행"}
 
 # 상황: (뜻 — 모델이 고를 때 보는 글, 반드시 넣을 마디, 그 안에서 찾을 문서)
 # 마디: (법, 조, 고르기) — "" 조 전체 · "1" 1항 · "3.4" 3항 4호 · "kw:말" 그 말이 든 가장 아래 마디들 · 별표는 "span:시작 말|끝 말|출처 표시"(끝 말 앞까지, 표시가 없으면 첫 글자 + 호)
 SITUATIONS: dict[str, tuple[str, list[tuple[str, str, str]], list[str]]] = {
     "exceed": ("배출허용기준을 넘었을 때 받는 명령·해야 할 일",
-               [TMS_RULE, OVER_STEPS, ("act", "제16조", "1"), ("act", "제33조", ""), ("act", "제34조", "1"), ("decree", "제21조", "1")], ["air-rule_appx-36"]),
+               [TMS_RULE, OVER_STEPS, ("act", "제16조", "1"), ("act", "제33조", ""), ("act", "제34조", "1"), *AFTER_EXCEED], ["air-rule_appx-36"]),
     "penalty_steps": ("위반 횟수(1·2·3차)별 행정처분", [TMS_RULE, OVER_STEPS, NOT_SENT], ["air-rule_appx-36"]),
     "charge": ("초과부과금", [TMS_RULE, ("act", "제35조", "1"), ("decree", "제25조", "1")], ["air-decree_appx-04"]),
     "no_device": ("측정기기 부착 대상·안 달았을 때", [("act", "제32조", "1"), ("decree", "제17조", "1")], ["air-decree_appx-03", "air-rule_appx-36"]),
@@ -43,7 +56,7 @@ SITUATIONS: dict[str, tuple[str, list[tuple[str, str, str]], list[str]]] = {
     "missing": ("측정자료 누락·무효자료·대체자료", [("center", "제7조", "")], ["tms-center_appx-01"]),
     "transmit": ("측정자료 전송(보내지 않았을 때의 처분 포함)·실시간 공개", [NOT_SENT, ("decree", "제19조", "1"), ("decree", "제19조의2", ""), ("center", "제9조", "")], ["tms-center_appx-02", "air-rule_appx-09"]),
     "records": ("운영기록 보존", [("rule", "제36조", "1")], ["e-record-notice"]),
-    "fine": ("과태료", [("act", "제94조", "kw:제32조")], ["air-decree_appx-15"]),
+    "fine": ("과태료", [("act", "제94조", "kw:제32조"), FINE_GENERAL, FINE_TMS], ["air-decree_appx-15"]),
     "inspection": ("측정기기 정도검사", [], ["type-approval-notice_appx-07", "type-approval-notice_appx-07-1"]),
     "limits": ("배출허용기준 값", [], ["air-rule_appx-08"]),
     "exceed_judge": ("무엇을 초과로 보나(30분 평균 등 판정 방식)", [TMS_RULE, ("center", "제2조", "kw:30분")], ["tms-center", "air-rule_appx-08"]),
@@ -60,15 +73,16 @@ _ALWAYS = ("요건", "의무", "참고")
 ACTS: dict[str, tuple[str, list[tuple[str, tuple[str, str, str]]], list[str]]] = {
     "exceed": ("측정값이 배출허용기준을 넘음(초과)",
                [("요건", TMS_RULE), ("의무", ("act", "제16조", "1")), ("처분", ("act", "제33조", "")), ("처분", ("act", "제34조", "1")), ("처분", OVER_STEPS),
-                ("처분", ("rule", "별표36", "row:2.가.11")), ("의무", ("decree", "제21조", "1")), ("부과금", ("act", "제35조", "1")), ("부과금", ("decree", "제25조", "1"))],
+                ("처분", ("rule", "별표36", "row:2.가.11")), *[("의무", x) for x in AFTER_EXCEED], ("부과금", ("act", "제35조", "1")), ("부과금", ("decree", "제25조", "1"))],
                ["air-rule_appx-36", "air-decree_appx-04"]),
     "not_sent": ("측정자료를 관제센터에 보내지 않음(미전송·미수신·전송 끊김)",
-                 [("의무", ("decree", "제19조", "1")), ("처분", ("rule", "별표36", "row:2.나.6.나")), ("과태료", ("act", "제94조", "kw:제32조제4항")),
+                 [("의무", ("decree", "제19조", "1")), ("처분", ("rule", "별표36", "row:2.나.6.나")), ("과태료", ("act", "제94조", "kw:제32조제4항")), ("과태료", ("decree", "별표15", "row:2.마")),
                   ("벌칙", ("act", "제92조", "kw:제32조제5항")), ("참고", ("center", "제7조", ""))],
                  ["air-rule_appx-09", "air-decree_appx-15"]),
     "device_fault": ("측정기기 고장·방치·운영관리기준을 지키지 않음",
                      [("의무", ("act", "제32조", "3.2")), ("의무", ("act", "제32조", "4")), ("처분", ("act", "제32조", "5")), ("처분", ("rule", "별표36", "row:2.나.3")),
-                      ("처분", ("rule", "별표36", "row:2.나.6.가")), ("과태료", ("act", "제94조", "kw:제32조제3항제2호")), ("과태료", ("act", "제94조", "kw:제32조제4항"))],
+                      ("처분", ("rule", "별표36", "row:2.나.6.가")), ("과태료", ("act", "제94조", "kw:제32조제3항제2호")), ("과태료", ("act", "제94조", "kw:제32조제4항")),
+                      ("과태료", ("decree", "별표15", "row:2.라")), ("과태료", ("decree", "별표15", "row:2.마"))],
                      ["air-rule_appx-09", "air-decree_appx-15"]),
     "falsify": ("측정기기 조작·거짓 기록·고의로 작동하지 않음·고의 훼손",
                 [("의무", ("act", "제32조", "3")), ("처분", ("rule", "별표36", "row:2.나.2")), ("처분", ("rule", "별표36", "row:2.나.4")),
@@ -164,8 +178,12 @@ def _squeeze(s: str) -> str:
 def pick(law: str, jo: str, sel: str) -> list[tuple[str, str]]:
     """→ [(출처 표시, 근거 글)]. 호를 넣을 때는 그 항의 머리 문장('다음 각 호의 행위를 하여서는 아니 된다')을 앞에 붙인다."""
     if sel.startswith("row:"):
-        text = row_text(sel[4:])
+        text = row_text(sel[4:], law, jo)
         return [(f"{jo} {row_label(sel[4:])}", text)] if text else []
+    if sel.startswith("rows:"):  # 꼬리표가 붙은 행 전부(예: rows:tms)
+        tag = sel[5:]
+        text = "\n".join(row_text(rid, law, jo) for rid, r in _rows(law, jo).items() if r.get(tag))
+        return [(f"{jo} 제2호 개별기준({TAG_LABEL.get(tag, tag)})", text)] if text else []
     if sel.startswith("span:"):
         text = _laws()[law]["annexes"].get(jo, {}).get("text", "")
         head, tail, *label = sel[5:].split("|")
@@ -216,31 +234,56 @@ def annexes() -> dict[str, list[str]]:
 
 
 @cache
+def _file(law: str, annex: str) -> dict:
+    p = ROW_FILES.get((law, annex))
+    return json.loads(p.read_text(encoding="utf-8")) if p else {}
+
+
+def _rows(law: str = "rule", annex: str = "별표36") -> dict[str, dict]:
+    return {r["id"]: r for r in _file(law, annex).get("rows", [])}
+
+
 def _rows36() -> dict[str, dict]:
-    return {r["id"]: r for r in json.loads(ROWS36.read_text(encoding="utf-8"))["rows"]}
+    return _rows("rule", "별표36")
 
 
 def row_label(rid: str) -> str:
-    """'2.가.7' → '제2호가목7)', '2.나.6.나' → '제2호나목6)나)'."""
-    ho, mok, num, *sub = rid.split(".")
-    return f"제{ho}호{mok}목{num})" + "".join(f"{x})" for x in sub)
+    """'2.가.7' → '제2호가목7)', '2.나.6.나' → '제2호나목6)나)', '2.마' → '제2호마목'."""
+    ho, mok, *sub = rid.split(".")
+    return f"제{ho}호{mok}목" + "".join(f"{x})" for x in sub)
 
 
-def _steps(r: dict) -> str:
-    return " / ".join(f"{i}차 위반: {x}" for i, x in enumerate(r["steps"], 1)) if r["steps"] else ""
+def _steps(r: dict, labels: list[str] | None = None) -> str:
+    return " / ".join(f"{labels[i - 1] if labels and i <= len(labels) else f'{i}차 위반'}: {x}" for i, x in enumerate(r["steps"], 1)) if r["steps"] else ""
 
 
-def row_text(rid: str) -> str:
-    """별표 36의 한 행(아래 행이 있으면 함께)을 칸 이름을 붙인 글로. 모르는 행이면 빈 글."""
-    rows = _rows36()
+def row_text(rid: str, law: str = "rule", annex: str = "별표36") -> str:
+    """별표의 한 행(아래 행이 있으면 함께)을 칸 이름을 붙인 글로. 모르는 행이면 빈 글."""
+    rows, labels = _rows(law, annex), _file(law, annex).get("steps_label")
     r = rows.get(rid)
     if not r:
         return ""
     top = rows.get(r.get("parent", "")) or r
-    lines = [f"{row_label(top['id'])} {top['what']} (근거 법령: {top['law']})" + (f" — {_steps(top)}" if top["steps"] else "")]
+    lines = [f"{row_label(top['id'])} {top['what']} (근거 법령: {top['law']})" + (f" — {_steps(top, labels)}" if top["steps"] else "")]
     kids = [k for k in rows.values() if k.get("parent") == top["id"] and (k is r or r is top)]
-    lines += [f"  {k['id'].rsplit('.', 1)[1]}) {k['what']} — {_steps(k)}" for k in kids]
+    lines += [f"  {k['id'].rsplit('.', 1)[1]}) {k['what']} — {_steps(k, labels)}" for k in kids]
     return "\n".join(lines)
+
+
+def doc_of(target: Any) -> str:
+    """지목(법령 이름 + '별표15') 또는 고른 문서(doc_id) → 문서 id. 모르면 빈 글."""
+    from app import law_docs
+
+    if target.law_name is None:
+        return target.part
+    part = _squeeze(target.part)
+    return next((d["doc_id"] for d in law_docs.docs() if d.get("law_name") == target.law_name and part in _squeeze(d.get("title_ko", ""))
+                 and _squeeze(d.get("title_ko", "")).split(part, 1)[1][:1] not in "0123456789의"), "")
+
+
+def named_hits(targets: list[Any]) -> list[rq.Hit]:
+    """질문이 지목한 문서에 반드시 넣을 마디가 있으면(NAMED) 그 마디들."""
+    return [node_hit(law, where, text) for d in dict.fromkeys(map(doc_of, targets)) for law, jo, sel in NAMED.get(d, []) for where, text in pick(law, jo, sel)]
 
 
 def find_rows36(keyword: str) -> list[str]:

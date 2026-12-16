@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.answer_check import misplaced, says_any, uncited_law, unpair, without_law
+from app.answer_check import measured_only, misplaced, says_any, uncited_law, unpair
 
 A, B = "㈜가나에너지 굴뚝 1", "다라화학(주) 진주공장 굴뚝 12"
 NOW = {"tool": "now_status", "title": f"{A} 지금 상태", "meta": {}, "rows": [
@@ -45,8 +45,17 @@ def test_law_articles_and_chosen_place():
 
 
 def test_model_does_not_judge_the_law_next_to_the_checked_summary():
-    text = "**가나**\n- NOx 139.1%로 부과금 대상입니다.\n\n넘은 것만으로는 법적 위반이 아닙니다. 값은 09시 측정분입니다.\n\n**법령 근거**\n- 연속 3회 이상이면 행정처분"
-    assert without_law(text) == "**가나**\n- NOx 139.1%로 부과금 대상입니다.\n\n값은 09시 측정분입니다."
+    text = f"**{A}**\n- NOx 139.1%로 부과금 대상입니다.\n\n넘은 것만으로는 법적 위반이 아닙니다. 값은 09시 측정분입니다.\n\n**법령 근거**\n- 연속 3회 이상이면 행정처분"
+    assert measured_only(text, [NOW]) == f"**{A}**\n- NOx 139.1%로 부과금 대상입니다.\n\n값은 09시 측정분입니다."
+
+
+def test_law_turn_keeps_only_sentences_on_the_looked_up_record():
+    """12-14 H077: 법령 요약을 붙이는 답에 모델이 '보고 기한 1시간 이내'를 지어냈다. 낱말 목록이 아니라 조회 사실(이름·값·수·시각)에 닿는 문장만 남긴다."""
+    text = (f"{A} NOx는 **139.1%** 초과했고, 최근 7일에 **5번** 초과했습니다.\n\n"
+            "법정 보고 기한은 초과 발생 후 **1시간 이내**에 관할 지방환경청에 보고해야 합니다.\n"
+            "㈜가나에너지 담당자에게 알리세요. 측정 시각은 09:00입니다.")
+    assert measured_only(text, [NOW]) == (f"{A} NOx는 **139.1%** 초과했고, 최근 7일에 **5번** 초과했습니다.\n\n"
+                                         "㈜가나에너지 담당자에게 알리세요. 측정 시각은 09:00입니다.")
 
 
 def test_exceeding_flow_is_not_called_free_of_exceedance():
@@ -58,5 +67,5 @@ def test_exceeding_flow_is_not_called_free_of_exceedance():
 
 def test_law_from_memory_is_caught_by_the_name_of_the_law():
     line = "- 대기환경보전법에 따라 즉시 원인 파악 및 개선 조치 의무"
-    assert without_law(f"- NOx 139.1%\n{line}\n\n법령을 더 찾아 드릴까요?") == "- NOx 139.1%"
+    assert measured_only(f"- NOx 139.1%\n{line}\n\n법령을 더 찾아 드릴까요?", [NOW]) == "- NOx 139.1%"
     assert uncited_law(line, "NOx 139.1%") == [0] and uncited_law(line, "대기환경보전법이 뭐야") == []

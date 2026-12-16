@@ -1,7 +1,7 @@
 [
   {
     "card": "attention",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "scope": "site_selected",
       "pollutant": "nox",
@@ -11,17 +11,8 @@
     }
   },
   {
-    "card": "signal",
-    "version": "2026-12-04.3",
-    "args": {
-      "scope": "favorites",
-      "pollutant": "nox",
-      "period": "latest"
-    }
-  },
-  {
     "card": "overnight",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "scope": "favorites",
       "pollutant": "nox",
@@ -30,7 +21,7 @@
   },
   {
     "card": "reception",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "scope": "site_selected",
       "pollutant": "nox",
@@ -41,7 +32,7 @@
   },
   {
     "card": "rank",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "scope": "site_selected",
       "pollutant": "nox",
@@ -54,17 +45,18 @@
   },
   {
     "card": "forecast",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "scope": "site_selected",
       "pollutant": "nox",
       "top_n": 10,
+      "entry": "ahead",
       "target": "S1"
     }
   },
   {
     "card": "stack_summary",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "scope": "stack_selected",
       "pollutant": "nox",
@@ -73,7 +65,7 @@
   },
   {
     "card": "value",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "scope": "stack_selected",
       "pollutant": "nox",
@@ -84,7 +76,7 @@
   },
   {
     "card": "trend",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "scope": "stack_selected",
       "pollutant": "nox",
@@ -95,7 +87,7 @@
   },
   {
     "card": "compare",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "compare_by": "period",
       "scope": "stack_selected",
@@ -108,7 +100,7 @@
   },
   {
     "card": "site",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "show": "stacks",
       "scope": "site_selected",
@@ -120,7 +112,7 @@
   },
   {
     "card": "region_compare",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "scope": "site_selected",
       "pollutant": "nox",
@@ -129,15 +121,8 @@
     }
   },
   {
-    "card": "find",
-    "version": "2026-12-04.3",
-    "args": {
-      "query": "가나"
-    }
-  },
-  {
     "card": "decision",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "scope": "stack_selected",
       "pollutant": "nox",
@@ -146,7 +131,7 @@
   },
   {
     "card": "alert_cause",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "scope": "stack_selected",
       "pollutant": "nox",
@@ -156,17 +141,7 @@
   },
   {
     "card": "gaps",
-    "version": "2026-12-04.3",
-    "args": {
-      "scope": "stack_selected",
-      "pollutant": "nox",
-      "period": "yesterday",
-      "target": "S1:1"
-    }
-  },
-  {
-    "card": "excluded",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "scope": "stack_selected",
       "pollutant": "nox",
@@ -176,7 +151,7 @@
   },
   {
     "card": "device_suspect",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "scope": "stack_selected",
       "pollutant": "nox",
@@ -185,26 +160,18 @@
     }
   },
   {
-    "card": "last_ok",
-    "version": "2026-12-04.3",
-    "args": {
-      "scope": "stack_selected",
-      "pollutant": "nox",
-      "target": "S1:1"
-    }
-  },
-  {
     "card": "report",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "kind": "daily",
       "scope": "stack_selected",
+      "item_1": "auto",
       "target": "S1:1"
     }
   },
   {
     "card": "exceed",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "show": "count",
       "scope": "stack_selected",
@@ -214,65 +181,44 @@
     }
   },
   {
-    "card": "month_card",
-    "version": "2026-12-04.3",
-    "args": {
-      "scope": "favorites",
-      "pollutant": "nox",
-      "period": "month"
-    }
-  },
-  {
-    "card": "complaint",
-    "version": "2026-12-04.3",
-    "args": {
-      "scope": "site_selected",
-      "pollutant": "nox",
-      "period": "yesterday",
-      "target": "S1"
-    }
-  },
-  {
     "card": "rules_quick",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "subject": "exceed_time"
     }
   },
   {
     "card": "limits",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
       "pollutant": "nox"
     }
   },
   {
     "card": "penalty",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
-      "query": "가나",
-      "times": "any"
+      "violation": "device_fault"
     }
   },
   {
     "card": "law_text",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
-      "law": "rule",
-      "ref": "별표 8",
+      "law_ref": "act:제32조",
       "view": "text"
     }
   },
   {
     "card": "term",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {
-      "query": "가나"
+      "word": "30분 평균치"
     }
   },
   {
     "card": "status_help",
-    "version": "2026-12-04.3",
+    "version": "2026-12-15.6",
     "args": {}
   }
 ]

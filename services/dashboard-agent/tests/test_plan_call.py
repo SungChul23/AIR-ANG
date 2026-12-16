@@ -72,6 +72,15 @@ class TestScope:
         assert r.status == "needs_input"
         assert {o["id"] for o in r.needs["options"]} == {"S1", "S5"} and "화성시" in " ".join(o["label"] for o in r.needs["options"])
 
+    def test_site_candidates_say_how_many_and_are_never_cut_silently(self, pgdb, monkeypatch):
+        """이름 후보(12-14 G21): 몇 곳 중인지 말하고, 굴뚝이 많은 곳부터, 상한을 넘으면 잘렸다고 말한다."""
+        args = {"scope": "site_named", "name": "가나", "pollutant": "nox", "period": "yesterday", "measure": "mean"}
+        r = run(pgdb, "site_view", args)
+        assert [o["id"] for o in r.needs["options"]] == ["S1", "S5"] and r.needs["message"] == "'가나'로 찾은 사업장 2곳 중 어느 곳입니까?"  # 굴뚝 2개인 S1이 굴뚝 없는 S5보다 앞
+        monkeypatch.setattr("app.tools.plan_call.PICK_MAX", 1)
+        r = run(pgdb, "site_view", args)
+        assert [o["id"] for o in r.needs["options"]] == ["S1"] and "1곳이 넘어 앞 1곳만" in r.needs["message"]
+
     def test_unknown_name_is_an_error_with_a_hint(self, pgdb):
         r = run(pgdb, "value", {"scope": "stack_named", "name": "없는회사 1번", "pollutant": "nox", "period": "latest", "measure": "last"})
         assert r.status == "error" and "찾지 못했습니다" in r.notices[0]
@@ -108,7 +117,7 @@ class TestCards:
 
     def test_attention_is_measured_only_and_points_stage_words_to_forecast(self, pgdb):
         r = run(pgdb, "attention", {"scope": "national", "pollutant": "nox", "condition": "warning", "period": "today"})
-        assert r.status == "error" and "곧 넘을 곳(AI 판정)" in r.notices[0]  # 단계(주의·경고)는 판정 도구(spec 324)
+        assert r.status == "error" and "AI 사전 예측" in r.notices[0]  # 단계(주의·경고)는 판정 도구(spec 324)
 
     def test_rank_defaults(self, pgdb):
         r = run(pgdb, "rank", {"scope": "national", "pollutant": "nox", "period": "yesterday", "measure": "max", "direction": "high", "top_n": 2})
@@ -173,9 +182,11 @@ class TestPlanChecks:
         def no_db():
             raise AssertionError("기다리는 카드가 DB를 열었습니다")
 
-        for card, wait in (("collection", "B 수집 실행 기록"), ("trust", "C 상태·정정 이력 계약")):  # forecast·alert_cause는 spec 324에서 연결
-            r, prep = run_card({"card": card, "args": {}}, ctx=no_db)
-            assert r.status == prep.status == "unsupported" and wait in r.notices[0], (card, r.notices)
+        from app.tools.catalog import load
+
+        for card in (c for c in load().cards.values() if c["readiness"] == "waiting"):  # 12-14 대기 카드를 모두 뺐다(다시 생기면 확인)
+            r, prep = run_card({"card": card["id"], "args": {}}, ctx=no_db)
+            assert r.status == prep.status == "unsupported" and card["waitFor"] in r.notices[0], (card["id"], r.notices)
         r, _ = run_card({"card": "no_such_card", "args": {}}, ctx=no_db)
         assert r.status == "error"
 
@@ -287,16 +298,12 @@ def test_signal_latest_uses_the_most_recent_value_not_the_day_peak(pgdb):
     assert r.summary["counts"] == {"초과": 0, "근접": 1, "정상": 3, "자료 없음": 1} and r.summary["basis"] == "latest"
 
 
-def test_region_view_and_favorites_use_the_same_signal_with_their_own_scope(pgdb):
-    # 예전 '지역 현황'·'내 즐겨찾기'는 '신호등' 카드의 별칭: 같은 signal 도구에 범위만 다르다
-    r, prep = via_card(pgdb, "region_view", {"region": "경기", "pollutant": "nox", "period": "yesterday"})
-    assert (prep.tool, prep.args["scope"]) == ("signal", "region") and r.summary["n_stacks"] == 3 and r.summary["counts"]["초과"] == 1
-    f, prep = via_card(pgdb, "favorites", {"pollutant": "nox", "period": "yesterday"}, favorites=["S1"])
-    assert (prep.tool, prep.args["scope"]) == ("signal", "favorites") and f.summary["n_stacks"] == 2 and "즐겨찾기" in f.title
-    assert via_card(pgdb, "favorites", {}, favorites=[])[0].status == "empty"
-    assert via_card(pgdb, "region_view", {"pollutant": "nox"})[0].status == "error"  # 지역을 안 정함
-    # 별칭이 범위를 정하므로 예전 즐겨찾기 계획에 다른 범위가 실려 와도 즐겨찾기로 본다
-    assert via_card(pgdb, "favorites", {"scope": "national"}, favorites=["S1"])[1].args["scope"] == "favorites"
+def test_signal_card_is_gone_but_the_tool_stays(pgdb):
+    """12-14: 신호등 카드(와 별칭 region_view·favorites)는 뺐다. 도구는 에이전트 전용으로 남아 범위별로 센다."""
+    for old in ("signal", "region_view", "favorites"):
+        assert via_card(pgdb, old, {"pollutant": "nox"})[1].status == "error", old
+    r = run(pgdb, "signal", {"scope": "region", "region": "경기", "pollutant": "nox", "period": "yesterday"})
+    assert r.summary["n_stacks"] == 3 and r.summary["counts"]["초과"] == 1
 
 
 def test_exceed_history_counts_runs_not_slots(pgdb):
@@ -826,3 +833,11 @@ def test_a_site_with_many_stacks_offers_at_most_ten_and_says_how_to_ask(pgdb):
         assert "42개" in r.needs["message"] and "번호로 물어" in r.needs["message"]
     finally:
         c.execute("DELETE FROM ref.stack WHERE stack_key LIKE %s AND stack_code ~ '^[0-9]+$' AND stack_code::int >= 3", (f"{a}|{n}|%",))
+
+
+def test_site_stacks_at_the_latest_slot_say_now_value_not_mean(pgdb):
+    """12-14: 가장 최근 한 칸은 평균이 아니라 그 칸의 값이다('굴뚝별 평균'이 어색했다). 기간이면 그대로 평균."""
+    now, _prep = via_card(pgdb, "site", {"show": "stacks", "scope": "site_selected", "target": "S1", "pollutant": "nox", "period": "latest"})
+    assert now.title.endswith("굴뚝별 지금 값") and [c["label"] for c in now.to_dict()["columns"]][:3] == ["굴뚝", "지금 값", "기준 대비"]
+    day, _prep = via_card(pgdb, "site", {"show": "stacks", "scope": "site_selected", "target": "S1", "pollutant": "nox", "period": "yesterday", "measure": "mean"})
+    assert day.title.endswith("굴뚝별 평균")

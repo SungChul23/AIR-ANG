@@ -36,12 +36,12 @@ TIMES = {"any": "", "1": "1차 위반", "2": "2차 위반", "3": "3차 이상 �
 
 # 카드별로 받는 칸(모르는 칸은 거절한다)
 ALLOWED = {
-    "limits": {"pollutant", "topic"},
-    "penalty": {"query", "times"},
+    "limits": {"pollutant", "topic"},  # topic: 예전 계획·에이전트(카드 폼에서는 12-14에 뺐다)
+    "penalty": {"query", "times", "violation"},  # violation: 카드 폼에서 고른 위반(12-14), query·times: 예전 계획
     "devices": {"subject"},
     "center_rule": {"subject"},
-    "law_text": {"law", "ref", "view"},
-    "term": {"query"},
+    "law_text": {"law", "ref", "view", "law_ref"},  # law_ref: 카드 폼에서 고른 '법령:조'(12-14)
+    "term": {"query", "word"},  # word: 카드 폼에서 고른 용어(12-14)
     "law_faq": {"faq"},
 }
 LAW_CARDS = frozenset(ALLOWED)
@@ -66,6 +66,8 @@ def law_request(card: str, args: dict) -> LawRequest | str:
             return "물질을 다시 선택해 주십시오."
         topic = text("topic")
         return LawRequest(f"배출허용기준 {topic}".strip(), f"{POLLUTANT_KO[pol]} 배출허용기준은 얼마인가 {topic}".strip(), pol)
+    if card == "penalty" and text("violation"):  # 고른 위반: 별표 36·15 행을 원문 그대로(law_excerpts.answer, 검색·모델 없음)
+        return LawRequest(text("violation"), text("violation"))
     if card == "penalty":
         what = text("query")
         if not what:
@@ -84,6 +86,8 @@ def law_request(card: str, args: dict) -> LawRequest | str:
         return LawRequest(q, question)
     if card == "law_text":
         law, ref, view = text("law"), text("ref"), text("view") or "text"
+        if text("law_ref"):  # 카드 폼에서 고른 '법령:조'(12-14)
+            law, _, ref = text("law_ref").partition(":")
         if law not in LAWS:
             return "법령을 다시 선택해 주십시오."
         if not ref:
@@ -93,7 +97,7 @@ def law_request(card: str, args: dict) -> LawRequest | str:
         what = "원문" if view == "text" else "시행일 개정 이력"
         return LawRequest(f"{LAWS[law]} {ref} {what}", f"{LAWS[law]} {ref} {what}을(를) 알려 달라")
     if card == "term":
-        word = text("query")
+        word = text("word") or text("query")
         if not word:
             return "용어를 입력해 주십시오."
         return LawRequest(f"{word} 뜻 정의", f"{word}은(는) 무슨 뜻인가")

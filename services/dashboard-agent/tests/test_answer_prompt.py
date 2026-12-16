@@ -7,7 +7,9 @@ from app.tools.core import LAG_NOTICE_HOURS, LATEST_LABEL
 
 
 def test_background_numbers_come_from_code_constants():
-    assert "주의 70~80%, 경고 80~90%, 위험 90~100%, 초과 100% 이상" in BACKGROUND
+    from app.tools.core import STAGE_TEXT
+
+    assert STAGE_TEXT in BACKGROUND and "주의 70% 이상 80% 미만" in STAGE_TEXT  # 단계 정의는 한 글(12-14: 도구 설명·결과 배경과 같게)
     assert f"'지금' = {LATEST_LABEL}" in BACKGROUND and f"{LAG_NOTICE_HOURS}시간 넘게 늦으면" in BACKGROUND
     assert "'위험한 곳'은 위험 이상(위험·초과)" in BACKGROUND  # 12-08 결정 C-4
 
