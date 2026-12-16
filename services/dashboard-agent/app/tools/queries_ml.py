@@ -208,6 +208,30 @@ def decision_status(db: Db, scope: Scope, item: str | None, view: str, obs_as_of
     return ToolResult(tool, "ok", title=title, columns=cols, rows=out, summary=summary, meta=meta, notices=[*notices, PROB_NOTE])
 
 
+WHY_TOP = 2  # 목록 한 줄에 붙이는 근거 수(굴뚝 하나를 볼 때는 decision_status view=cause가 3개까지)
+
+
+def _attach_entry_why(db: Db, rows: list[dict]) -> None:
+    """AI 사전 예측 목록에 그 판정의 분류 모델 설명(SHAP) 상위 WHY_TOP개를 'why'로 붙인다(12-16).
+    목록만으로 '왜 그렇게 봤나'를 물으면 결과에 근거가 없어 모델이 일반론('추가 상승으로')을 지어냈다. 근거는 view=cause와 같은 표·같은 글."""
+    if not rows:
+        return
+    item_of = {v: k for k, v in ITEM_LABEL.items()}
+    keys = [(x["stack_key"], item_of[x["item"]], x["decided_at"]) for x in rows]
+    ex = db.query(
+        """SELECT e.stack_key, e.item, e.measured_at, e.rank, e.feature, e.value, e.contribution
+           FROM ml.explanation e JOIN unnest(%s::text[], %s::text[], %s::timestamp[]) AS k(sk, it, at)
+             ON e.stack_key = k.sk AND e.item = k.it AND e.measured_at = k.at AND e.slot = k.it || '_clf'
+           WHERE e.rank <= %s ORDER BY e.stack_key, e.item, e.rank""",
+        [[k[0] for k in keys], [k[1] for k in keys], [k[2] for k in keys], WHY_TOP],
+    )
+    by: dict[tuple, list[str]] = {}
+    for e in ex:
+        by.setdefault((e["stack_key"], e["item"], e["measured_at"]), []).append(feature_text(e["feature"], e["value"], e["contribution"]))
+    for x, k in zip(rows, keys, strict=True):
+        x["why"] = " · ".join(by[k]) if k in by else "모델 설명 없음"
+
+
 def entry_list(db: Db, scope: Scope, items: list[str], top_n: int | None, obs_as_of: datetime | None, now: datetime | None = None) -> ToolResult:
     """60분 안 위험 진입을 예측한 굴뚝만(AI 사전 예측), 진입 가능성이 높은 순. 굴뚝마다 한 줄.
     forecast는 단계가 높은 순이라 이미 초과한 굴뚝이 목록을 채웠다(12-10 팀 시험: '곧 위험해질 곳 5곳'에 초과한 곳).
@@ -251,6 +275,7 @@ def entry_list(db: Db, scope: Scope, items: list[str], top_n: int | None, obs_as
                                    "stage": r["stage"], "stage_label": stage_label(r["stage"], r["rule"]), "rule": rule_ko(r["rule"]), "rule_id": r["rule"], "ratio_pct": r["ratio_pct"],
                                    "prob_pct": None if r["entry_prob_60m"] is None else round(r["entry_prob_60m"] * 100)}
     rows_out = list(out.values())[: max(1, min(int(top_n or MAX_TOP), MAX_TOP))]
+    _attach_entry_why(db, rows_out)
     soon_c = sorted((r for r in band if r["pred_ratio_60m"] is not None and r["pred_ratio_60m"] >= SOON_EXCEED), key=lambda r: (-r["pred_ratio_60m"], r["stack_key"], r["item"]))
     obs.update(_latest_obs(db, [(r["stack_key"], r["item"]) for r in soon_c], now))
     soon, soon_passed = [], []
@@ -284,7 +309,8 @@ def entry_list(db: Db, scope: Scope, items: list[str], top_n: int | None, obs_as
         head = f"{meta.as_of:%Y-%m-%d %H:%M} 기준 {scope.label}" + ("에는 AI 판정 결과가 없습니다." if not n else "에서 60분 안 위험 진입을 예측한 굴뚝이 없습니다.")
         return ToolResult("forecast", "empty", title=title, summary=summary, meta=meta, notices=[head, *notices])
     cols = [col("rank", "순위"), col("group", "묶음"), col("stack", "굴뚝"), col("region", "지역"), col("item", "물질"), col("ratio_pct", "판정 때 비율(실측)", "%"),
-            *([col("pred_pct", "60분 뒤 예측 비율(AI 회귀, 참고값)", "%")] if soon else []), *AI_COLS]
+            *([col("pred_pct", "60분 뒤 예측 비율(AI 회귀, 참고값)", "%")] if soon else []), *AI_COLS,
+            *([col("why", f"진입 가능성 근거(모델 설명 상위 {WHY_TOP}개)")] if any("why" in x for x in rows_out) else [])]
     if any("also" in x for x in rows_out):
         cols.append(col("also", "함께 예측된 물질"))
     return ToolResult("forecast", "ok", title=title, columns=cols, rows=rows_out, summary=summary, meta=meta, notices=[*notices, PROB_NOTE])

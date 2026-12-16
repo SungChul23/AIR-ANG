@@ -193,6 +193,18 @@ def test_forecast_card_leads_to_cause_of_the_first(pgdb):
     assert res.rows[0]["stack"] == "가나에너지(주) 굴뚝 1" and nxt["plan"]["card"] == "alert_cause" and nxt["plan"]["args"]["target"] == "S1:1"
 
 
+def test_entry_list_carries_the_model_reasons_per_row(pgdb):
+    """12-16: '예측한 굴뚝과 그 근거'를 목록으로 물으면 결과에 근거가 없어 모델이 '추가 상승으로' 같은 일반론을 지어냈다.
+    목록 한 줄마다 분류 모델 설명 상위 2개를 view=cause와 같은 글로 붙인다. 설명이 없으면 '모델 설명 없음'."""
+    _seed(pgdb, rows=V2_ROWS)
+    pgdb.conn.execute("DELETE FROM ml.explanation WHERE stack_key = %s", (stack_key("S3", "1"),))
+    r = call(pgdb, "forecast", {"scope": "national", "pollutant": "nox", "entry": True})
+    why = {x["stack"]: x.get("why") for x in r.rows if x.get("group") == "AI 사전 예측"}
+    assert why["가나에너지(주) 굴뚝 1"] == "최근 3시간 최고 비율 95%(진입 가능성을 높임) · 최근 3시간 비율 기울기 4.2%p/30분(진입 가능성을 높임)"
+    assert list(why.values())[-1] == "모델 설명 없음"
+    assert any(c["key"] == "why" for c in r.columns)
+
+
 # ── 자유 입력(모델 도구, 2026-12-04 연결) ───────────────────────
 def test_free_input_decision_cause_answers_from_the_table_with_one_model_call(pgdb):
     from app.chat import AskInput, ask
