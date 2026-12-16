@@ -3,6 +3,8 @@
 화면이 기대하는 모양(services/dashboard-web/src/data/model.ts)을 RDS(ref·obs)에서 만든다.
 - GET /api/sites            사업장 목록(굴뚝 포함). 자주 안 바뀌어 10분 캐시.
 - GET /api/day              최신 시각 기준 30분 48칸(24시간)의 굴뚝별 NOx·SOx 원문.
+                           + 최신 한 칸의 TSP·HCl·CO(굴뚝별 `now`, 12-16). 화면 단계는 서비스 조회
+                           물질 5종으로 세는데, 하루 치 5종은 추후 검토라 지금 칸만 준다.
                            적재가 30분마다라 최신 시각이 같으면 캐시를 쓴다.
 - GET /api/series?stack=[&items=tsp,hcl]
                            굴뚝 한 곳의 쌓인 전체 시계열(/api/day와 같은 형식).
@@ -40,6 +42,8 @@ STEP = timedelta(minutes=30)
 # 화면은 모르는 칸을 무시하므로 서버가 먼저 늘려도 깨지지 않는다.
 ITEMS: tuple[str, ...] = ("nox", "sox")
 ALL_ITEMS: tuple[str, ...] = ("nox", "sox", "tsp", "hcl", "co", "nh3", "hf")
+# NOW_ITEMS: /api/day가 최신 한 칸만 더 주는 물질(12-16). ITEMS + NOW_ITEMS = 서비스 조회 물질 5종.
+NOW_ITEMS: tuple[str, ...] = ("tsp", "hcl", "co")
 MEASURED_DAYS = 30  # 굴뚝이 "재는 물질": 이 기간 안에 기준값이 있었던 물질
 KST = timezone(timedelta(hours=9))
 
@@ -165,6 +169,32 @@ def build_day(
         for name in items:
             e.pop(f"{name}LimitAt", None)
     return {"times": [epoch_ms(t) for t in slots], "stacks": stacks}
+
+
+def add_now(
+    day: dict,
+    rows: Sequence[tuple],
+    keys: dict[str, tuple[str, str]],
+    items: Sequence[str] = NOW_ITEMS,
+) -> dict:
+    """최신 한 칸의 추가 물질을 굴뚝별 `now`({물질: 원문, 물질Limit: 기준값})로 붙인다.
+    rows는 build_day와 같은 모양(최신 시각 행만). 그 칸에 행이 있는 물질만 넣는다.
+    하루 칸에 없던 굴뚝이면 주 물질 칸을 비워(null) 만든다."""
+    count = len(day["times"])
+    for stack_key, item, _at, value, limit, source_text, display_ko, status_code in rows:
+        k = keys.get(stack_key)
+        if k is None or item not in items:
+            continue
+        e = day["stacks"].get(k[0])
+        if e is None:
+            e = day["stacks"][k[0]] = {}
+            for name in ITEMS:
+                e[name] = [None] * count
+                e[f"{name}Limit"] = None
+        now = e.setdefault("now", {})
+        now[item] = _raw(value, source_text, display_ko, status_code)
+        now[f"{item}Limit"] = None if limit is None else repr(float(limit)).removesuffix(".0")
+    return day
 
 
 def build_decisions(rows: Sequence[tuple], keys: dict[str, tuple[str, str]]) -> dict:
@@ -295,7 +325,8 @@ def day(user: CurrentUser, conn: Conn) -> dict:
     def make():
         keys = stack_keys(_rows(conn, STACK_SQL))
         rows = _rows(conn, DAY_SQL, (latest - STEP * SLOTS, latest, list(ITEMS)))
-        return build_day(latest, rows, keys)
+        now = _rows(conn, DAY_SQL, (latest - STEP, latest, list(NOW_ITEMS)))  # 최신 한 칸만
+        return add_now(build_day(latest, rows, keys), now, keys)
 
     return _cached("day", latest, 3600, make)
 
