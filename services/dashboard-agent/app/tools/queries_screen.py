@@ -2,7 +2,7 @@
 
 화면 기준(web-v3 코드에서 옮김, 숫자는 화면 상수와 같게 둔다):
 - '지금' = 전체 관측의 마지막 칸 하나(dashboard-api day.json의 마지막 시각). 그 칸에 값이 없으면 그 굴뚝은 '값 없음'(앞 칸으로 채우지 않는다).
-- 굴뚝의 한 칸 비율 = NOx·SOx 중 큰 기준 대비 %(`model.ts stackRatioAt`). 정상 관측(상태 0)만.
+- 굴뚝의 한 칸 비율 = 서비스 조회 물질 5종(core.ALL_ITEMS) 중 큰 기준 대비 %(`model.ts stackRatioAt`, 12-16). 정상 관측(상태 0)만.
 - 사업장 상태 = 굴뚝들 중 가장 높은 비율과 그 단계(`siteStateAt`).
 - 경고 목록 = 주의 이상 사업장, 단계 높은 순 → 비율 높은 순(`BentoDashboard sortedAlerts`). 경고 배지 숫자 = 그 사업장 수.
   우선 확인 상위 5곳 = 그 목록의 앞 5곳.
@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from app.tools.core import GRADE_RANK, SLOT, Db, Meta, Scope, ToolResult, col, grade_of
+from app.tools.core import ALL_ITEMS, GRADE_RANK, SLOT, Db, Meta, Scope, ToolResult, col, grade_of
 from app.tools.ml_labels import AI_WARN_RULES
 from app.tools.queries import MAX_ROWS, _round
 
@@ -27,8 +27,8 @@ ALERT_MIN = "주의"
 RISING_WINDOW_SLOTS = 12  # 30분 × 12 = 6시간(화면 RISING_WINDOW_SLOTS)
 RISING_MIN_DELTA = 3.0  # %p(화면 RISING_MIN_DELTA)
 STALE_SLOTS = 6  # 최신 값을 거슬러 찾는 칸 수(화면 STALE_SLOTS, 3시간)
-BOTH = "NOx·SOx 중 큰 값"
-SORT_NOTE = "우선 확인·경고 목록은 화면과 같이 사업장마다 가장 높은 굴뚝의 기준 대비 %(NOx·SOx 중 큰 값)로 단계를 정하고, 단계 높은 순 → 비율 높은 순으로 줄 세웁니다."
+BOTH = "서비스 조회 물질 5종 중 큰 값"
+SORT_NOTE = "우선 확인·경고 목록은 화면과 같이 사업장마다 가장 높은 굴뚝의 기준 대비 %(NOx·SOx·TSP·HCl·CO 중 큰 값)로 단계를 정하고, 단계 높은 순 → 비율 높은 순으로 줄 세웁니다."
 RISING_NOTE = (f"상승 추세 알림은 화면과 같이 최근 {RISING_WINDOW_SLOTS // 2}시간 안에서 기준 대비 %가 {RISING_MIN_DELTA:g}%p 이상 오른 굴뚝을 사업장마다 하나씩 봅니다"
                f"(이미 초과인 곳은 뺍니다).")
 
@@ -43,14 +43,14 @@ def _stacks(db: Db, scope: Scope) -> list[dict]:
 
 
 def _series(db: Db, keys: list[str], start: datetime, end: datetime) -> dict[str, dict[datetime, float]]:
-    """굴뚝 → 시각 → 그 칸 비율(NOx·SOx 중 큰 것, 정상 관측만). end 포함."""
+    """굴뚝 → 시각 → 그 칸 비율(서비스 조회 물질 5종 중 큰 것, 정상 관측만). end 포함."""
     if not keys:
         return {}
     rows = db.query(
         """SELECT stack_key, measured_at, max(ratio_pct) AS r FROM obs.v_valid_measurement
-           WHERE stack_key = ANY(%s) AND item IN ('nox', 'sox') AND measured_at >= %s AND measured_at <= %s AND ratio_pct IS NOT NULL
+           WHERE stack_key = ANY(%s) AND item = ANY(%s) AND measured_at >= %s AND measured_at <= %s AND ratio_pct IS NOT NULL
            GROUP BY stack_key, measured_at""",
-        [keys, start, end],
+        [keys, list(ALL_ITEMS), start, end],
     )
     out: dict[str, dict[datetime, float]] = {}
     for r in rows:
@@ -147,7 +147,7 @@ def screen(db: Db, scope: Scope, view: str, as_of: datetime | None) -> ToolResul
     else:
         summary["top_n"] = TOP
         rows = rows[:TOP]
-    cols = [col("rank", "순위"), col("site", "사업장"), col("stack", "가장 높은 굴뚝"), col("grade", "단계"), col("ratio_pct", "기준 대비(NOx·SOx 중 큰 값)", "%"), col("region", "지역")]
+    cols = [col("rank", "순위"), col("site", "사업장"), col("stack", "가장 높은 굴뚝"), col("grade", "단계"), col("ratio_pct", f"기준 대비({BOTH})", "%"), col("region", "지역")]
     if view == "alerts":
         cols.append(col("ai", "AI 사전 예측"))
     if len(rows) > MAX_ROWS:

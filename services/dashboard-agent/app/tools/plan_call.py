@@ -541,7 +541,7 @@ def _card_place_list(ctx: Ctx, a: dict, scope: Scope) -> ToolResult:
 
 
 def _card_screen(ctx: Ctx, a: dict, scope: Scope) -> ToolResult:
-    """화면과 같은 묶음(12-08 C-2): 우선 확인 5곳·경고 목록·상승 추세 알림. 물질은 화면처럼 NOx·SOx 중 큰 값."""
+    """화면과 같은 묶음(12-08 C-2): 우선 확인 5곳·경고 목록·상승 추세 알림. 물질은 화면처럼 서비스 조회 물질 5종 중 큰 값(12-16)."""
     from app.tools.queries_screen import screen
 
     return screen(ctx.db, scope, str(a.get("show") or "top5"), _asof(ctx))
