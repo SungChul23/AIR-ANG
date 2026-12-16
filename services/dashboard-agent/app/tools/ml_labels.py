@@ -62,7 +62,7 @@ FEATURE_KO: dict[str, tuple[str, str | None]] = {
 }
 
 BASIS_NOTE = "원인 확정이 아니라 모델이 본 근거 후보입니다."
-PROB_NOTE = "진입 점수는 60분 안에 기준의 90%에 들어설지에 대한 모델 점수(참고)입니다. 실제 발생 확률로 단정할 수 없고 판정도 아닙니다."  # 12-08 E 요청: 보정 검증 전이라 확률로 단정하지 않는다
+PROB_NOTE = "진입 가능성은 60분 안에 기준의 90%에 들어설지에 대한 모델 예측값(참고)입니다. 실제 발생 확률로 단정할 수 없고 판정도 아닙니다."  # 12-08 E 요청: 보정 검증 전이라 확률로 단정하지 않는다
 
 
 def rule_ko(name: str | None) -> str:
@@ -74,7 +74,7 @@ def feature_ko(name: str) -> tuple[str, str | None]:
 
 
 def feature_text(name: str, value: float | None, contribution: float | None, kind: str = "clf") -> str:
-    """'최근 3시간 최고 비율 95%(진입 점수를 높임)'. 기여도 부호로 방향을 붙인다(SHAP: +는 진입 쪽).
+    """'최근 3시간 최고 비율 95%(진입 가능성을 높임)'. 기여도 부호로 방향을 붙인다(SHAP: +는 진입 쪽).
     kind=reg(60분 뒤 예측 비율의 근거, 12-08 E 요청 05): 기여도가 예측 비율을 몇 %p 올리고 내렸는지로."""
     label, unit = feature_ko(name)
     if unit is None or value is None:
@@ -86,7 +86,7 @@ def feature_text(name: str, value: float | None, contribution: float | None, kin
         return body
     if kind == "reg":
         return f"{body}(예측 비율 {contribution:+.1f}%p)"
-    return f"{body}(진입 점수를 {'높임' if contribution > 0 else '낮춤'})"
+    return f"{body}(진입 가능성을 {'높임' if contribution > 0 else '낮춤'})"
 
 
 def pct(p: float | None) -> str:

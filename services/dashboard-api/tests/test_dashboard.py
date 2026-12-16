@@ -228,10 +228,10 @@ def test_day_is_cached_while_latest_slot_is_the_same(conn):
     n = len(_obs_sql(conn))
     client.get("/api/day", headers=member())
     client.get("/api/day", headers=member())
-    assert len(_obs_sql(conn)) == n == 1
+    assert len(_obs_sql(conn)) == n == 2  # 하루 칸 + 최신 한 칸(12-16)
     conn.tables["latest"] = LATEST + timedelta(minutes=30)  # 새 시각이 적재되면 다시 만든다
     client.get("/api/day", headers=member())
-    assert len(_obs_sql(conn)) == 2
+    assert len(_obs_sql(conn)) == 4
 
 
 def test_series_spans_everything_the_stack_has(conn):
@@ -381,15 +381,36 @@ def test_all_items_match_silver_order():
     assert dashboard.ITEMS == ("nox", "sox")
 
 
-def test_day_reads_only_main_items(conn):
+def test_day_reads_main_items_for_the_day_and_three_more_for_the_latest_slot(conn):
+    """12-16: 화면 단계는 서비스 조회 물질 5종으로 센다. TSP·HCl·CO는 최신 한 칸만 `now`로 준다."""
     conn.tables["rows"] = [
         ("a|S1|1", "nox", LATEST, 45.2, 100.0, None, "값", 0),
         ("a|S1|1", "tsp", LATEST, 3.0, 20.0, None, "값", 0),
+        ("a|S1|1", "nh3", LATEST, 9.0, 10.0, None, "값", 0),  # 서비스가 조회하지 않는 물질
     ]
     d = client.get("/api/day", headers=member()).json()
-    ((sql, params),) = _obs_sql(conn)
-    assert "m.item = ANY(%s)" in sql and params[-1] == ["nox", "sox"]  # 읽을 때부터 거른다
-    assert set(d["stacks"]["100:1"]) == {"nox", "noxLimit", "sox", "soxLimit"}
+    (day_sql, day_p), (now_sql, now_p) = _obs_sql(conn)
+    assert "m.item = ANY(%s)" in day_sql and day_p[-1] == ["nox", "sox"]  # 읽을 때부터 거른다
+    assert now_p[-1] == ["tsp", "hcl", "co"] and now_p[0] == LATEST - timedelta(minutes=30)
+    s = d["stacks"]["100:1"]
+    assert set(s) == {"nox", "noxLimit", "sox", "soxLimit", "now"}
+    assert s["now"] == {"tsp": "3", "tspLimit": "20"}
+
+
+def test_add_now_keeps_status_text_and_makes_missing_stacks():
+    keys = dashboard.stack_keys(STACKS)
+    day = dashboard.build_day(LATEST, [("a|S1|1", "nox", LATEST, 45.0, 100.0, None, "값", 0)], keys)
+    rows = [
+        ("a|S1|1", "hcl", LATEST, None, None, "미수신", "미수신", 3),  # 0으로 채우지 않는다
+        ("b|S2|2", "co", LATEST, 12.5, 50.0, None, "값", 0),  # 하루 칸에 없던 굴뚝
+        ("zz|X|9", "co", LATEST, 1.0, 1.0, None, "값", 0),  # 사업장 연결 없는 굴뚝
+        ("a|S1|1", "hf", LATEST, 1.0, 1.0, None, "값", 0),  # 고르지 않은 물질
+    ]
+    out = dashboard.add_now(day, rows, keys)["stacks"]
+    assert out["100:1"]["now"] == {"hcl": "미수신", "hclLimit": None}
+    assert out["200:2"]["now"] == {"co": "12.5", "coLimit": "50"}
+    assert out["200:2"]["nox"] == [None] * 48 and out["200:2"]["soxLimit"] is None
+    assert set(out) == {"100:1", "200:2"}
 
 
 def test_series_default_is_main_items_with_measured_list(conn):

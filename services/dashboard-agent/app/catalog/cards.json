@@ -1,6 +1,6 @@
 {
   "$comment": "카드 카탈로그(유일한 원본). 화면(web-v2 agent/cards/cards.json은 이 파일의 복사본)·서버 검증(app/tools/catalog.py)·문서(scripts/gen_card_doc.py)가 모두 이 파일만 읽는다. 고친 뒤에는 version을 올리고 scripts/sync_catalog.sh로 화면에 복사한다.",
-  "version": "2026-12-15.6",
+  "version": "2026-12-16.2",
 
   "slots": {
     "scope": {
@@ -25,8 +25,6 @@
         { "id": "sox", "label": "황산화물(SOx)", "unit": "ppm" },
         { "id": "dust", "label": "먼지(TSP)", "unit": "mg/Sm³" },
         { "id": "hcl", "label": "염화수소(HCl)", "unit": "ppm" },
-        { "id": "hf", "label": "불화수소(HF)", "unit": "ppm" },
-        { "id": "nh3", "label": "암모니아(NH₃)", "unit": "ppm" },
         { "id": "co", "label": "일산화탄소(CO)", "unit": "ppm" }
       ]
     },
@@ -38,8 +36,6 @@
         { "id": "sox", "label": "황산화물(SOx)" },
         { "id": "dust", "label": "먼지(TSP)" },
         { "id": "hcl", "label": "염화수소(HCl)" },
-        { "id": "hf", "label": "불화수소(HF)" },
-        { "id": "nh3", "label": "암모니아(NH₃)" },
         { "id": "co", "label": "일산화탄소(CO)" }
       ]
     },
@@ -51,8 +47,6 @@
         { "id": "sox", "label": "황산화물(SOx)" },
         { "id": "dust", "label": "먼지(TSP)" },
         { "id": "hcl", "label": "염화수소(HCl)" },
-        { "id": "hf", "label": "불화수소(HF)" },
-        { "id": "nh3", "label": "암모니아(NH₃)" },
         { "id": "co", "label": "일산화탄소(CO)" }
       ]
     },
@@ -199,8 +193,8 @@
       ]
     },
     {
-      "id": "forecast", "category": "check", "title": "AI 사전 예측", "job": "아직 위험(기준의 90%) 아래인데 AI가 60분 안에 위험에 들어설 것으로 예측한 굴뚝(진입 점수 높은 순), 그리고 지금 위험(90~100%)인데 60분 뒤 초과로 예측된 굴뚝",
-      "note": "이미 초과인 굴뚝은 뺍니다. 진입 점수는 모델 참고값이며 확률로 단정하지 않습니다. 곧 초과 예측은 AI 회귀 모델이 예상한 60분 뒤 비율로 고른 것입니다. 회귀 예상은 참고값이며 단계 판정에는 쓰지 않습니다(진입 점수도 없음).",
+      "id": "forecast", "category": "check", "title": "AI 사전 예측", "job": "아직 위험(기준의 90%) 아래인데 AI가 60분 안에 위험에 들어설 것으로 예측한 굴뚝(진입 가능성 높은 순), 그리고 지금 위험(90~100%)인데 60분 뒤 초과로 예측된 굴뚝",
+      "note": "이미 초과인 굴뚝은 뺍니다. 진입 가능성은 모델 참고값이며 확률로 단정하지 않습니다. 곧 초과 예측은 AI 회귀 모델이 예상한 60분 뒤 비율로 고른 것입니다. 회귀 예상은 참고값이며 단계 판정에는 쓰지 않습니다(진입 가능성도 내지 않음).",
       "output": "table", "readiness": "ready", "engine": "db", "tool": "forecast",
       "slots": [
         { "slot": "scope", "required": true, "only": ["national", "region", "favorites", "site_selected", "site_named"], "default": "national" },
@@ -298,8 +292,8 @@
       ]
     },
     {
-      "id": "decision", "category": "stack", "title": "AI 판정 상태", "job": "지금 AI 판정 단계·판정 이유·60분 안 위험 진입 점수",
-      "note": "단계는 규칙 파일이 정하고, 진입 점수는 모델 참고값입니다(확률로 단정하지 않음).",
+      "id": "decision", "category": "stack", "title": "AI 판정 상태", "job": "지금 AI 판정 단계·판정 이유·60분 안 위험 진입 가능성",
+      "note": "단계는 규칙 파일이 정하고, 진입 가능성은 모델 참고값입니다(확률로 단정하지 않음).",
       "output": "table", "readiness": "ready", "engine": "db", "tool": "decision_status",
       "slots": [
         { "slot": "scope", "required": true, "only": ["stack_selected", "stack_named", "site_selected", "site_named"], "default": "stack_selected" },
@@ -364,7 +358,7 @@
         { "slot": "time_from", "required": true, "default": "00:00", "visibleWhen": { "kind": ["range"], "scope": ["site_selected", "site_named", "stack_selected", "stack_named"] } },
         { "slot": "time_to", "required": true, "default": "24:00", "visibleWhen": { "kind": ["range"], "scope": ["site_selected", "site_named", "stack_selected", "stack_named"] } },
         { "slot": "item_1", "required": false, "default": "auto" },
-        { "slot": "item_2", "required": false, "default": "none", "visibleWhen": { "item_1": ["nox", "sox", "dust", "hcl", "hf", "nh3", "co"] } }
+        { "slot": "item_2", "required": false, "default": "none", "visibleWhen": { "item_1": ["nox", "sox", "dust", "hcl", "co"] } }
       ]
     },
     {

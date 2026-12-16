@@ -201,7 +201,7 @@ def _peak(db: Db, keys: list[str], item: str, period: Period, agg: dict[str, dic
 
 # ── 운영 요약 리포트 ──────────────────────────────────────────
 def period_report_columns(items: tuple[str, ...] | list[str] = ITEMS) -> list[dict]:
-    """굴뚝별 한 줄의 넓은 표(표시 물질만, 12-09). CSV는 csv_columns(7종 전부)."""
+    """굴뚝별 한 줄의 넓은 표(표시 물질만, 12-09). CSV는 csv_columns(5종 전부)."""
     cols = [col("subject", "굴뚝(사업장·번호)")]
     for i in items:
         n, u = ITEM_LABEL[i], unit_of(i)
@@ -253,7 +253,7 @@ def peaks_from_agg(agg: dict[str, dict], items: tuple[str, ...] | list[str] = IT
     return out
 
 
-MAX_SHOWN = 2  # 리포트 표·그래프에 넣는 물질 수(12-09 결정: 7종을 계산하고 표시는 2종을 고른다)
+MAX_SHOWN = 2  # 리포트 표·그래프에 넣는 물질 수(12-09 결정: 5종을 계산하고 표시는 2종을 고른다)
 
 
 def measures(s: dict, s_prev: dict | None, item: str) -> bool:
@@ -279,7 +279,7 @@ def pick_items(agg: dict[str, dict], agg_prev: dict[str, dict], pollutants: list
 
 def period_report(db: Db, scope: Scope, period: Period, as_of: datetime | None, limit: int | None = MAX_ROWS, pollutants: list[str] | None = None) -> ToolResult:
     """원자료에서 바로 계산한 리포트. limit=None이면 모든 굴뚝 행을 담는다(전국 일일 스냅샷: CSV 전체 내려받기용).
-    12-09: 물질 7종을 모두 모으고(CSV·표에 없는 물질 요약), 표·그래프·합계는 고른 물질(pollutants, 최대 2)로."""
+    12-09: 물질 5종을 모두 모으고(CSV·표에 없는 물질 요약), 표·그래프·합계는 고른 물질(pollutants, 최대 2)로."""
     agg = _aggregate(db, scope, period, ALL_ITEMS)
     prev = prior_period(period)
     agg_prev = _aggregate(db, scope, prev, ALL_ITEMS)
@@ -291,7 +291,7 @@ def period_report(db: Db, scope: Scope, period: Period, as_of: datetime | None, 
 def assemble(db: Db, scope: Scope, period: Period, agg: dict[str, dict], expected: int, prev: Period, agg_prev: dict[str, dict], exp_prev: int,
              peaks: dict, as_of: datetime | None, limit: int | None = MAX_ROWS, extra_notices: tuple[str, ...] = (), pollutants: list[str] | None = None) -> ToolResult:
     """굴뚝별·물질별로 모은 결과(agg) → 리포트(섹션 1~6 + 굴뚝별 표). expected는 굴뚝 하나당 있어야 할 칸 수다.
-    12-09: agg는 물질 7종까지 담는다. 표·합계·순서·그래프는 표시 물질(its, 최대 2)로, 표시하지 않은 물질은 sections.other_items로(AI 요약·기본 요약 줄 재료)."""
+    12-09: agg는 물질 5종까지 담는다. 표·합계·순서·그래프는 표시 물질(its, 최대 2)로, 표시하지 않은 물질은 sections.other_items로(AI 요약·기본 요약 줄 재료)."""
     its, measured, ask = pick_items(agg, agg_prev, pollutants)
     meta = _meta(period, as_of)
     title = f"{scope.label} 운영 요약 리포트"
@@ -339,12 +339,12 @@ def assemble(db: Db, scope: Scope, period: Period, agg: dict[str, dict], expecte
                                                            "rate_now_raw": per_item[i]["rate_raw"], "rate_prev_raw": prev_item[i]["rate_raw"]} for i in its}},
         "other_items": other_items(agg, [i for i in measured if i not in its], expected, among),
     }
-    # 내려받기·인쇄용(결정 2026-12-01): KPI 합계(이번·직전), 직전 기간 대비 열 이름, CSV(7종), 그래프 자료
+    # 내려받기·인쇄용(결정 2026-12-01): KPI 합계(이번·직전), 직전 기간 대비 열 이름, CSV(5종), 그래프 자료
     prev_rows = [_row(s) for s in agg_prev.values()]
     sections["kpi"] = {"now": kpi_totals(all_rows, expected, len(stacks), its), "prev": kpi_totals(prev_rows, exp_prev, len(agg_prev), its) if agg_prev else None}
     sections["change"]["cols"] = [range_label(period.start, period.end), range_label(prev.start, prev.end)]
     multi = not is_one_day(period)
-    csv_all = order_rows([_row(s) for s in agg.values()], its)  # CSV는 모든 굴뚝·7종(표시 물질을 재지 않는 굴뚝도)
+    csv_all = order_rows([_row(s) for s in agg.values()], its)  # CSV는 모든 굴뚝·5종(표시 물질을 재지 않는 굴뚝도)
     summary: dict = {"sections": sections, "limited": limited, "expected_slots": expected, "csv_columns": csv_columns(multi),
                      "csv_rows": csv_rows(csv_all if limit is None else csv_all[:limit], period, expected), "csv_guide": csv_guide(multi),
                      "items": [{"id": i, "label": ITEM_LABEL[i], "unit": unit_of(i)} for i in its], "items_measured": measured}
@@ -436,7 +436,7 @@ def shown_rows(rows: list[dict], limit: int, items: tuple[str, ...] | list[str] 
 def _row(s: dict) -> dict:
     """굴뚝 한 줄. 표에 보이는 열 + 숨은 칸(날짜별 결과를 합치고, CSV·PDF를 만들 때 쓴다)."""
     row: dict = {"subject": s["subject"], "stack_key": s["stack_key"], "site_name": s.get("site_name"), "stack_code": s.get("stack_code")}
-    for i in ALL_ITEMS:  # 7종 모두(CSV·다른 물질 고르기). 재지 않는 물질은 빈 값
+    for i in ALL_ITEMS:  # 5종 모두(CSV·다른 물질 고르기). 재지 않는 물질은 빈 값
         m = _item_of(s, i)
         row.update({f"{i}_max": m["max"], f"{i}_mean": m["mean"], f"{i}_limit": m["limit"], f"{i}_rate": m["rate"], f"{i}_exceed": m["exceed"], f"{i}_gap_min": m["gap_min"], f"{i}_last_ok": m["last_ok"],
                     f"{i}_n_ok": m["n_ok"], f"{i}_n_rows": m["n_rows"], f"{i}_n_near": m.get("near", 0), f"{i}_max_at": m["max_at"],

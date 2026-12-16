@@ -79,14 +79,12 @@
        "type": "string"
       },
       "pollutant": {
-       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, hf 불화수소, nh3 암모니아, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
+       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
        "enum": [
         "nox",
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"
@@ -154,8 +152,6 @@
           "sox",
           "dust",
           "hcl",
-          "hf",
-          "nh3",
           "co"
          ],
          "type": "string"
@@ -262,14 +258,12 @@
        "type": "string"
       },
       "pollutant": {
-       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, hf 불화수소, nh3 암모니아, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
+       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
        "enum": [
         "nox",
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"
@@ -401,14 +395,12 @@
        "type": "string"
       },
       "pollutant": {
-       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, hf 불화수소, nh3 암모니아, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
+       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
        "enum": [
         "nox",
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"
@@ -476,8 +468,6 @@
           "sox",
           "dust",
           "hcl",
-          "hf",
-          "nh3",
           "co"
          ],
          "type": "string"
@@ -606,14 +596,12 @@
        "type": "string"
       },
       "pollutant": {
-       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, hf 불화수소, nh3 암모니아, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
+       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
        "enum": [
         "nox",
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"
@@ -681,14 +669,12 @@
        "type": "string"
       },
       "pollutant": {
-       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, hf 불화수소, nh3 암모니아, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
+       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
        "enum": [
         "nox",
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"
@@ -783,14 +769,12 @@
        "type": "string"
       },
       "pollutant": {
-       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, hf 불화수소, nh3 암모니아, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
+       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
        "enum": [
         "nox",
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"
@@ -858,8 +842,6 @@
           "sox",
           "dust",
           "hcl",
-          "hf",
-          "nh3",
           "co"
          ],
          "type": "string"
@@ -963,14 +945,12 @@
        "type": "string"
       },
       "pollutant": {
-       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, hf 불화수소, nh3 암모니아, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
+       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
        "enum": [
         "nox",
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"
@@ -1017,14 +997,12 @@
        "type": "string"
       },
       "pollutant": {
-       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, hf 불화수소, nh3 암모니아, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
+       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
        "enum": [
         "nox",
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"
@@ -1137,14 +1115,12 @@
        "type": "string"
       },
       "pollutant": {
-       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, hf 불화수소, nh3 암모니아, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
+       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
        "enum": [
         "nox",
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"
@@ -1222,8 +1198,6 @@
           "sox",
           "dust",
           "hcl",
-          "hf",
-          "nh3",
           "co"
          ],
          "type": "string"
@@ -1332,14 +1306,12 @@
        "type": "string"
       },
       "pollutant": {
-       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, hf 불화수소, nh3 암모니아, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
+       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
        "enum": [
         "nox",
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"
@@ -1408,8 +1380,6 @@
           "sox",
           "dust",
           "hcl",
-          "hf",
-          "nh3",
           "co"
          ],
          "type": "string"
@@ -1479,14 +1449,12 @@
        "type": "string"
       },
       "pollutant": {
-       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, hf 불화수소, nh3 암모니아, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
+       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
        "enum": [
         "nox",
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"
@@ -1555,14 +1523,12 @@
        "type": "string"
       },
       "pollutant": {
-       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, hf 불화수소, nh3 암모니아, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
+       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
        "enum": [
         "nox",
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"
@@ -1627,14 +1593,12 @@
        "type": "string"
       },
       "pollutant": {
-       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, hf 불화수소, nh3 암모니아, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
+       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
        "enum": [
         "nox",
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"
@@ -1673,14 +1637,12 @@
        "type": "string"
       },
       "pollutant": {
-       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, hf 불화수소, nh3 암모니아, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
+       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
        "enum": [
         "nox",
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"
@@ -1820,8 +1782,6 @@
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"
@@ -1870,14 +1830,12 @@
        "type": "string"
       },
       "pollutant": {
-       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, hf 불화수소, nh3 암모니아, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
+       "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, co 일산화탄소. 말하지 않으면 비운다. [비우면 기본값 nox]",
        "enum": [
         "nox",
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"
@@ -1945,8 +1903,6 @@
           "sox",
           "dust",
           "hcl",
-          "hf",
-          "nh3",
           "co"
          ],
          "type": "string"
@@ -2011,8 +1967,6 @@
         "sox",
         "dust",
         "hcl",
-        "hf",
-        "nh3",
         "co"
        ],
        "type": "string"

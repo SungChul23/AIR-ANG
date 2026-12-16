@@ -75,7 +75,7 @@ def test_stack_status_separates_measured_and_model(pgdb):
     assert nox["stage"] == "경고" and nox["rule"] == "지금 비율이 기준의 80% 이상" and nox["ratio_pct"] == 83.1 and nox["prob_pct"] == 64
     assert "pred_pct" not in nox and all(c["key"] != "pred_pct" for c in r.columns)  # 예측 비율이 전부 비면 칸을 숨긴다
     text = render(r)
-    assert "판정 때 비율 83%(실측) · 60분 안 진입 점수 64%(모델 참고) · 최신 실측 11:30 40%" in text  # 12-08 E 01: 판정 뒤 실측이 있으면 '지금'이라 하지 않는다
+    assert "판정 때 비율 83%(실측) · 60분 안 진입 가능성 64%(모델 참고) · 최신 실측 11:30 40%" in text  # 12-08 E 01: 판정 뒤 실측이 있으면 '지금'이라 하지 않는다
     assert "규칙 v1 · 모델 N5.1-C" in text and "판정도 아닙니다" in text and r.meta.as_of == T
 
 
@@ -85,13 +85,13 @@ def test_site_lists_its_stacks_with_hold_reason_and_no_zero_fill(pgdb):
     hold = next(x for x in r.rows if x["stage"] == "판단 보류")
     assert hold["rule"].startswith("측정 상태 이상") and hold["ratio_pct"] is None and hold["prob_pct"] is None
     assert r.rows[-1]["stage"] == "판단 보류"  # 판단 보류는 맨 뒤
-    assert "진입 점수 없음(판단 보류" in render(r)  # 12-15 A-8: '예측 없음(…)(모델 참고)' 괄호 겹침을 없앴다
+    assert "진입 가능성 예측 없음(판단 보류" in render(r)  # 12-15 A-8: '예측 없음(…)(모델 참고)' 괄호 겹침을 없앴다
 
 
 def test_cause_shows_top3_as_candidates_and_keeps_unknown_feature_names(pgdb):
     _seed(pgdb)
     r = call(pgdb, "decision_status", {"scope": "stack_selected", "target": "S1:1", "pollutant": "nox", "view": "cause"})
-    assert [x["basis"] for x in r.rows] == ["최근 3시간 최고 비율 95%(진입 점수를 높임)", "최근 3시간 비율 기울기 4.2%p/30분(진입 점수를 높임)", "mystery_feature 1(진입 점수를 낮춤)"]
+    assert [x["basis"] for x in r.rows] == ["최근 3시간 최고 비율 95%(진입 가능성을 높임)", "최근 3시간 비율 기울기 4.2%p/30분(진입 가능성을 높임)", "mystery_feature 1(진입 가능성을 낮춤)"]
     text = render(r)
     assert "원인 확정이 아니라 모델이 본 근거 후보" in text and "판정 경고(실측 80% 이상): 지금 비율이 기준의 80% 이상(규칙)" in text
 
@@ -131,7 +131,7 @@ def test_forecast_orders_by_stage_then_probability_and_counts(pgdb):
     assert [x["stage"] for x in r.rows] == ["초과", "경고", "주의", "정상"]  # 판단 보류는 뺀다, 정상은 확률이 있을 때만
     assert r.rows[0]["prob_pct"] is None and r.rows[3]["prob_pct"] == 55
     assert {k: v for k, v in r.summary.items() if k != "n_already_risk"} == {"n": 5, "n_alert": 3, "n_prob": 3, "n_ai_warn": 0, "threshold_pct": 50, "top_n": 10}
-    assert "주의 이상 3곳(실측), 60분 안 진입 점수 50% 이상 3곳(모델 참고)" in render(r)
+    assert "주의 이상 3곳(실측), 60분 안 진입 가능성 50% 이상 3곳(모델 참고)" in render(r)
 
 
 def test_forecast_region_and_top_n(pgdb):
@@ -187,10 +187,22 @@ def test_normal_decision_leads_to_trend(pgdb):
 
 
 def test_forecast_card_leads_to_cause_of_the_first(pgdb):
-    _seed(pgdb, rows=V2_ROWS)  # 12-15: 카드는 AI 사전 예측(위험 진입 예측)만, 이미 초과한 곳은 빼고 진입 점수 높은 순
+    _seed(pgdb, rows=V2_ROWS)  # 12-15: 카드는 AI 사전 예측(위험 진입 예측)만, 이미 초과한 곳은 빼고 진입 가능성 높은 순
     res, nxt = _next(pgdb, "forecast", {"scope": "national", "pollutant": "nox"})
     assert res.summary.get("entry") and all(x["stage_label"] == "AI 사전 예측" for x in res.rows)
     assert res.rows[0]["stack"] == "가나에너지(주) 굴뚝 1" and nxt["plan"]["card"] == "alert_cause" and nxt["plan"]["args"]["target"] == "S1:1"
+
+
+def test_entry_list_carries_the_model_reasons_per_row(pgdb):
+    """12-16: '예측한 굴뚝과 그 근거'를 목록으로 물으면 결과에 근거가 없어 모델이 '추가 상승으로' 같은 일반론을 지어냈다.
+    목록 한 줄마다 분류 모델 설명 상위 2개를 view=cause와 같은 글로 붙인다. 설명이 없으면 '모델 설명 없음'."""
+    _seed(pgdb, rows=V2_ROWS)
+    pgdb.conn.execute("DELETE FROM ml.explanation WHERE stack_key = %s", (stack_key("S3", "1"),))
+    r = call(pgdb, "forecast", {"scope": "national", "pollutant": "nox", "entry": True})
+    why = {x["stack"]: x.get("why") for x in r.rows if x.get("group") == "AI 사전 예측"}
+    assert why["가나에너지(주) 굴뚝 1"] == "최근 3시간 최고 비율 95%(진입 가능성을 높임) · 최근 3시간 비율 기울기 4.2%p/30분(진입 가능성을 높임)"
+    assert list(why.values())[-1] == "모델 설명 없음"
+    assert any(c["key"] == "why" for c in r.columns)
 
 
 # ── 자유 입력(모델 도구, 2026-12-04 연결) ───────────────────────
@@ -283,12 +295,12 @@ def test_two_kinds_of_warning_are_told_apart_with_the_current_percent(pgdb):
     by = {x["stack"]: x for x in r.rows}
     assert by["가나에너지(주) 굴뚝 1"]["stage_label"] == "AI 사전 예측" and by["가나에너지(주) 굴뚝 2"]["stage_label"] == "경고(실측 80% 이상)"
     text = render(r)
-    assert "가나에너지(주) 굴뚝 1 · NOx: AI 사전 예측 — 판정 때 62%(실측)이지만 모델이 60분 안 기준 90% 진입을 예측했습니다(진입 점수 71%, 모델 참고) · 최신 실측 11:30" in text
+    assert "가나에너지(주) 굴뚝 1 · NOx: AI 사전 예측 — 판정 때 62%(실측)이지만 모델이 60분 안 기준 90% 진입을 예측했습니다(진입 가능성 71%, 모델 참고) · 최신 실측 11:30" in text
     assert "가나에너지(주) 굴뚝 2 · NOx: 경고(실측 80% 이상) — 지금 비율이 기준의 80% 이상. 판정 때 비율 84%(실측)" in text
 
 
 def test_ai_list_adds_stacks_in_danger_predicted_to_exceed_without_a_score(pgdb):
-    """12-15 결정: 진입 점수는 90% 아래에만 있다. 지금 90~100%이고 60분 뒤 예측 비율이 100% 이상이면 '곧 초과 예측'으로 따로 붙인다(점수 없음, 규칙 단계 아님)."""
+    """12-15 결정: 진입 가능성은 90% 아래에만 있다. 지금 90~100%이고 60분 뒤 예측 비율이 100% 이상이면 '곧 초과 예측'으로 따로 붙인다(점수 없음, 규칙 단계 아님)."""
     from app import loop_agent
 
     _seed(pgdb, rows=[("S1", "1", "nox", "경고", "model_entry", 62.0, 0.71, None), ("S2", "1", "nox", "위험", "current_danger", 95.0, None, 104.0),
@@ -330,15 +342,15 @@ def test_decision_rows_carry_the_latest_measurement_and_say_previous_prediction(
 
 
 def test_decision_line_drops_entry_score_for_stacks_already_at_risk_and_no_double_brackets():
-    """12-15 A-8: '초과 … 60분 안 진입 점수 예측 없음(이 판정에 모델 점수 없음)(모델 참고)' — 진입 점수는 90% 아래에서만 낸다."""
+    """12-15 A-8: '초과 … 60분 안 진입 가능성 예측 없음(이 판정에 모델 예측 없음)(모델 참고)' — 진입 가능성은 90% 아래에서만 낸다."""
     from app.tools.core import ToolResult
 
     rows = [{"stack": "가 굴뚝 1", "item": "NOx", "stage": "초과", "stage_label": "초과", "rule": "지금 비율이 기준의 100% 이상", "rule_id": "current_exceed", "ratio_pct": 269.0,
-             "score": "예측 없음(이 판정에 모델 점수 없음)", "pred_pct": 310.0},
-            {"stack": "나 굴뚝 1", "item": "NOx", "stage": "정상", "stage_label": "정상", "rule": "기준의 70% 미만", "rule_id": "normal", "ratio_pct": 30.0, "score": "예측 없음(이 판정에 모델 점수 없음)"}]
+             "score": "예측 없음(이 판정에 모델 예측 없음)", "pred_pct": 310.0},
+            {"stack": "나 굴뚝 1", "item": "NOx", "stage": "정상", "stage_label": "정상", "rule": "기준의 70% 미만", "rule_id": "normal", "ratio_pct": 30.0, "score": "예측 없음(이 판정에 모델 예측 없음)"}]
     text = render(ToolResult("decision_status", "ok", "t", [], rows, {"rules_version": "v2"}))
-    assert "가 굴뚝 1 · NOx: 초과 — 지금 비율이 기준의 100% 이상. 지금 비율 269%(실측) · 60분 뒤 예측 310%(모델)" in text and "진입 점수" not in text.split("\n")[0]
-    assert "나 굴뚝 1 · NOx: 정상 — 기준의 70% 미만. 지금 비율 30%(실측) · 60분 안 진입 점수 없음(이 판정에 모델 점수 없음)" in text and ")(모델 참고)" not in text
+    assert "가 굴뚝 1 · NOx: 초과 — 지금 비율이 기준의 100% 이상. 지금 비율 269%(실측) · 60분 뒤 예측 310%(모델)" in text and "진입 가능성" not in text.split("\n")[0]
+    assert "나 굴뚝 1 · NOx: 정상 — 기준의 70% 미만. 지금 비율 30%(실측) · 60분 안 진입 가능성 예측 없음(이 판정에 모델 예측 없음)" in text and ")(모델 참고)" not in text
 
 
 def test_score_text_says_below_one_percent_and_no_prediction_with_a_reason():
@@ -372,12 +384,12 @@ def test_cause_keeps_score_reasons_to_the_classification_slot_and_shows_regressi
     c.execute("INSERT INTO ml.explanation (measured_at, stack_key, item, slot, rank, feature, contribution, value) VALUES (%s,%s,'nox','nox_clf',1,'headroom_pct',0.2,7.0)", (T, key))
     c.execute("INSERT INTO ml.explanation (measured_at, stack_key, item, slot, rank, feature, contribution, value) VALUES (%s,%s,'nox','nox_reg',1,'ratio_lag_30m',2.34,81.0)", (T, key))
     r = call(pgdb, "decision_status", {"scope": "stack_named", "name": "가나에너지(주) 1번", "view": "cause"})
-    clf = [x["basis"] for x in r.rows if x["kind"] == "진입 점수 근거"]
+    clf = [x["basis"] for x in r.rows if x["kind"] == "진입 가능성 근거"]
     reg = [x["basis"] for x in r.rows if x["kind"] == "60분 뒤 예측 비율 근거"]
-    assert clf == ["90% 위험선까지 여유 7%p(진입 점수를 높임)"]  # 하나뿐이어도 회귀 근거를 섞지 않는다
+    assert clf == ["90% 위험선까지 여유 7%p(진입 가능성을 높임)"]  # 하나뿐이어도 회귀 근거를 섞지 않는다
     assert reg == ["30분 전 비율 81%(예측 비율 +2.3%p)"]
     text = render(r)
-    assert "진입 점수 근거 후보: ① 90% 위험선까지 여유 7%p" in text and "60분 뒤 예측 비율 근거 후보: ① 30분 전 비율 81%(예측 비율 +2.3%p)" in text
+    assert "진입 가능성 근거 후보: ① 90% 위험선까지 여유 7%p" in text and "60분 뒤 예측 비율 근거 후보: ① 30분 전 비율 81%(예측 비율 +2.3%p)" in text
 
 
 # ── 자유 입력의 예측 목록(12-10): 위험 진입을 예측한 굴뚝만 ──

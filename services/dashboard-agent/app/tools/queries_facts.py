@@ -487,7 +487,7 @@ def needs_check(db: Db, scope: Scope, items: list[str], period: Period, as_of: d
     both = [*out, *ai_only]
     half = MAX_ROWS - min(len(ai_only), MAX_ROWS // 2)  # 실측이 많아도 AI 예측이 표에서 빠지지 않게
     shown = [*out[:half], *ai_only[: MAX_ROWS - min(len(out), half)]]
-    cols = [col("place", "굴뚝"), col("item", "물질"), col("why", "확인할 이유"), col("ratio", "최신 실측 기준 대비", "%"), col("grade", "실측 단계"), col("at", "실측 시각"), col("ai_ratio", "AI 판정 때 기준 대비", "%"), col("prob", "60분 안 90% 진입 점수", "%")]
+    cols = [col("place", "굴뚝"), col("item", "물질"), col("why", "확인할 이유"), col("ratio", "최신 실측 기준 대비", "%"), col("grade", "실측 단계"), col("at", "실측 시각"), col("ai_ratio", "AI 판정 때 기준 대비", "%"), col("prob", "60분 안 90% 진입 가능성", "%")]
     n_all = len({x["stack_key"] for x in both})
     top = f" 실측이 가장 높은 곳은 {out[0]['place']} {out[0]['item']} {out[0]['ratio']:g}%({out[0]['why']})입니다." if out else ""
     real = f"실측 위험 이상 {n_real}곳" + (f"({' · '.join(f'{s} {n}곳' for s, n in by_stage.items())})" if by_stage else "")

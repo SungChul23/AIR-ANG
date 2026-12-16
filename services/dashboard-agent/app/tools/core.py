@@ -14,9 +14,12 @@ from itertools import pairwise
 from typing import Any, Protocol
 
 SLOT = timedelta(minutes=30)
-ITEMS = ("nox", "sox")  # 조회 도구·AI 판정이 보는 물질(AI 예측은 이 2종뿐). 다른 도구를 7종으로 넓힐 때 ALL_ITEMS로 옮긴다
-# 관측 DB에 있는 물질 7종(12-09 확인: obs.measurement_30m CHECK, A 적재·백필). 리포트는 7종을 계산하고 표시는 2종을 고른다
-ALL_ITEMS = ("nox", "sox", "tsp", "hcl", "co", "nh3", "hf")
+ITEMS = ("nox", "sox")  # 조회 도구·AI 판정이 보는 물질(AI 예측은 이 2종뿐). 실측 도구는 ALL_ITEMS
+# 서비스가 조회해 보여 주는 물질 5종(12-16 결정). 관측 DB에는 NH3·HF까지 7종이 있지만(12-09, A 적재) 서비스는 5종만 지원한다.
+# 물질 목록의 정의는 여기 한 곳이다(모델 도구 칸·카드 선택지·리포트 CSV가 모두 이것을 쓴다). 리포트는 5종을 계산하고 표시는 2종을 고른다
+ALL_ITEMS = ("nox", "sox", "tsp", "hcl", "co")
+MODEL_ITEM = {"tsp": "dust"}  # 모델·카드가 쓰는 이름(먼지는 dust). 되돌리는 쪽은 plan_call.POLLUTANT_CODE
+MODEL_ITEMS = tuple(MODEL_ITEM.get(i, i) for i in ALL_ITEMS)
 # 먼지는 TSP로 부른다(12-10 사용자). 사용자가 쓴 '먼지'는 그대로 알아듣고, 법령 쪽은 법령의 말(먼지)을 쓴다
 ITEM_LABEL = {"nox": "NOx", "sox": "SOx", "tsp": "TSP", "hcl": "HCl", "co": "CO", "nh3": "NH3", "hf": "HF"}
 ITEM_UNIT = {"tsp": "mg/Sm³"}  # 먼지만 다르다(허용기준 3.5~52, 12-09 조회). 나머지는 ppm

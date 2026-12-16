@@ -14,11 +14,11 @@ import re
 from typing import Any
 
 from app.tools import catalog as _cat
-from app.tools.core import PERIOD_IDS, WEEK_PERIODS
+from app.tools.core import MODEL_ITEMS, PERIOD_IDS, WEEK_PERIODS
 from app.tools.plan_call import FILTERABLE, HANDLERS
 
-# 조회할 수 있는 물질 7종(자료가 있는 것은 nox·sox만, 나머지는 도구가 '준비 중'으로 돌려준다)
-POLLUTANTS = ("nox", "sox", "dust", "hcl", "hf", "nh3", "co")
+# 서비스 조회 물질 5종(정의는 core.ALL_ITEMS, 12-16)
+POLLUTANTS = MODEL_ITEMS
 
 SCOPES = ("stack_named", "site_named", "sites_named", "favorites", "region", "national")  # 화면 선택(stack_selected·site_selected)은 모델이 쓰지 않는다(spec 325). 카드·이어 보기만 쓴다
 
@@ -48,14 +48,14 @@ _SCOPE_HELP = (
 )
 
 ARG_SPECS: dict[str, dict[str, Any]] = {
-    "pollutants": {"type": "array", "items": {"type": "string", "enum": ["nox", "sox", "dust", "tsp", "hcl", "co", "nh3", "hf"]}, "maxItems": 2,
+    "pollutants": {"type": "array", "items": {"type": "string", "enum": [*POLLUTANTS, "tsp"]}, "maxItems": 2,
                    "description": "리포트 표·그래프에 넣을 물질 최대 2개(말했을 때만). 다른 물질은 요약과 CSV에 들어간다. dust=먼지(TSP)."},
     "show": {"type": "string", "enum": ["top5", "alerts", "rising"], "description": "화면 묶음: top5 우선 확인 상위 5곳, alerts 경고 목록·경고 배지 숫자, rising 상승 추세 알림."},
     "hours": {"type": "integer", "minimum": 1, "maximum": 24, "description": "최근 N시간(급등을 볼 창). 말하지 않았으면 비운다(기본 3, 최대 24)."},
     "scope": {"type": "string", "enum": list(SCOPES), "description": _SCOPE_HELP},
     "name": {"type": "string", "description": "사업장 또는 굴뚝 이름(scope가 *_named일 때). 사용자가 말했거나 대화에서 확실한 이름만. 번호는 '1번 굴뚝'처럼 함께 적어도 된다. 같은 번호가 겹치는 굴뚝은 '1-2번'처럼 '-'까지 그대로 적는다. '2번은?', '1-2번 오늘'처럼 번호만 말하면 직전 대상과 같은 사업장의 그 번호다(사업장 이름 + 번호)."},
     "region": {"type": "string", "description": "지역 이름(scope=region일 때). 예: 경기, 화성, 충북"},
-    "pollutant": {"type": "string", "enum": list(POLLUTANTS), "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, hf 불화수소, nh3 암모니아, co 일산화탄소. 말하지 않으면 비운다."},
+    "pollutant": {"type": "string", "enum": list(POLLUTANTS), "description": "물질. nox 질소산화물, sox 황산화물, dust 먼지(TSP), hcl 염화수소, co 일산화탄소. 말하지 않으면 비운다."},
     "period": {"type": "string", "enum": [*PERIOD_IDS, *WEEK_PERIODS], "description": "기간. latest 지금(최신), today 오늘 현재까지, yesterday 어제(날짜로 바꾸지 말고 yesterday), h24 최근 24시간, h72 최근 3일, week 지난 7일(일주일·4~7일), this_week 이번 주(월요일~지금), last_week 지난주(지난 월~일), month 이번 달, last_month 지난달, date 날짜 지정(date 칸 필요)."},
     "date": {"type": "string", "description": "period=date일 때의 날짜 YYYY-MM-DD. 사용자가 말한 날짜만 넣는다(연도를 말하지 않았으면 [현재 시각]의 연도). '그저께'·'지난주 화요일'·'3일 전'처럼 상대 날짜는 계산하지 말고 맥락의 [날짜표]에서 그 날을 골라 넣는다(표보다 먼 날은 표의 날짜에서 센다). 오늘·어제는 date가 아니라 period=today·yesterday."},
     "measure": {"type": "string", "enum": ["last", "mean", "max", "min"], "description": "집계: last 최신 값, mean 평균, max 최댓값, min 최솟값."},

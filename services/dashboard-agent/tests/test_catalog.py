@@ -169,6 +169,7 @@ def test_llm_tool_list_unchanged():
     # 2026-12-14 갱신: 카드 정리(준비 중·애매한 카드 삭제)로 request_form의 카드 전용 목록에서 month_card가 빠졌다.
     # 2026-12-14 갱신: 신호등 카드(signal)를 뺐다(단계 이름이 근접·정상으로 다른 카드와 달라 말이 어긋남). request_form 카드 목록에서 빠지고 도구는 남는다.
     # 2026-12-15 갱신: 카드 이름을 내용에 맞췄다(AI 판정 목록·AI 판정 근거·사업장 자료 한 장). 반복형 에이전트(loop_tools)는 이 목록을 쓰지 않는다.
+    # 2026-12-16 갱신: 서비스 조회 물질을 5종(NOx·SOx·TSP·HCl·CO)으로 줄였다 — pollutants 목록에서 hf·nh3가 빠졌다(core.ALL_ITEMS 한 곳).
     # 도구 선택 정확도는 생성 문항으로 다시 재지 않는다 — 운영 질의 기록(spec 323)의 반응 신호로 본다.
     now = json.loads(json.dumps(build_tools(), ensure_ascii=False, sort_keys=True))
     before = json.loads((FIX / "llm_tools_snapshot.json").read_text(encoding="utf-8"))
@@ -215,7 +216,7 @@ def test_server_rejects_what_the_screen_would():
         ({"card": "value", "args": {"scope": "stack_selected", "target": "S1:1", "measure": "last", "period": "h24"}}, "최신 값"),
         ({"card": "value", "args": {"scope": "stack_selected", "target": "S1:1", "measure": "max", "period": "latest"}}, "기간을 정해야"),
         ({"card": "attention", "args": {"scope": "stack_named", "name": "가나"}}, "'범위' 값이 올바르지 않습니다"),
-        ({"card": "forecast", "args": {"pollutant": "dust"}}, "'물질' 값이 올바르지 않습니다"),  # AI 예측 카드는 NOx·SOx만(12-14), 측정값 카드는 7종
+        ({"card": "forecast", "args": {"pollutant": "dust"}}, "'물질' 값이 올바르지 않습니다"),  # AI 예측 카드는 NOx·SOx만(12-14), 측정값 카드는 5종
         ({"card": "attention", "args": {"condition": "near", "threshold": 30}}, "50~100"),
         ({"card": "attention", "args": {"bogus": 1}}, "받지 않는 칸"),
         ({"card": "exceed", "args": {"show": "duration", "scope": "national"}}, "굴뚝 하나"),
@@ -285,10 +286,10 @@ def test_request_form_can_open_every_card_only_feature():
     assert all(i in spec["description"] for i in only)  # 모델이 어떤 기능인지 알 수 있게 설명에 id·제목이 있다
 
 
-def test_prediction_cards_take_nox_sox_and_lookup_cards_take_all_seven():
-    """12-14: AI 예측(forecast·decision·alert_cause)은 NOx·SOx만, 측정값 조회 카드는 관측 DB의 7종을 모두 고른다."""
+def test_prediction_cards_take_nox_sox_and_lookup_cards_take_all_five():
+    """12-14: AI 예측(forecast·decision·alert_cause)은 NOx·SOx만, 측정값 조회 카드는 서비스 조회 물질 5종을 모두 고른다(12-16: 7종 → 5종)."""
     every = [c["id"] for c in CAT.slots["pollutant"]["choices"]]
-    assert len(every) == 7 and all(c.get("ready", True) for c in CAT.slots["pollutant"]["choices"])
+    assert len(every) == 5 and all(c.get("ready", True) for c in CAT.slots["pollutant"]["choices"])
     for card in CAT.cards.values():
         for s in card["slots"]:
             if s["slot"] == "pollutant":

@@ -1,6 +1,6 @@
 """운영 요약 리포트의 내려받기·인쇄용 자료(spec 322, 결정 2026-12-01: PDF·CSV 개선안 채택).
 
-- CSV: 공통 열 + 물질 7종 × 9열(12-09, 그 굴뚝이 재지 않는 물질은 빈칸). 예전 33열은 NOx·SOx 2종일 때. 여러 날이면 '기준일' 대신 '기간 시작'·'기간 끝'(34열).
+- CSV: 공통 열 + 물질 5종 × 9열(12-09, 그 굴뚝이 재지 않는 물질은 빈칸). 예전 33열은 NOx·SOx 2종일 때. 여러 날이면 '기준일' 대신 '기간 시작'·'기간 끝'(34열).
   값은 모두 글자로 만든다(엑셀용): 기준대비·수신률은 소수 1자리 내림, ppm은 소수 1자리, 값 없음은 빈칸, 시각은 YYYY-MM-DD HH:MM.
 - 그래프 자료: 3일 이하는 30분 칸(summary.series), 4~31일은 날짜별, 그보다 길면 주별(상위 10곳).
 - 직전 기간 대비 표의 열 이름(날짜 범위)과 KPI용 합계(이번·직전).
@@ -61,7 +61,7 @@ def _it(row: dict, i: str) -> dict:
 
 def stack_view(row: dict, expected: int, items_in: tuple[str, ...] | list[str] = ITEMS) -> dict:
     """굴뚝 한 줄(행의 숨은 칸 포함) → 상태·최고 기준대비·초과/근접·값 없는 칸·최장 공백. 행이 하나도 없던 물질은 계산에서 뺀다.
-    items_in: 볼 물질(리포트에 표시하는 물질. CSV는 7종 전부, 12-09)."""
+    items_in: 볼 물질(리포트에 표시하는 물질. CSV는 5종 전부, 12-09)."""
     its = tuple(items_in)
     items = {i: _it(row, i) for i in its}
     present = [i for i in its if (items[i]["n_rows"] or 0) > 0]
@@ -104,7 +104,7 @@ def csv_columns(multi_day: bool) -> list[dict]:
         ("gap_span", "최장 공백 구간", "", "가장 긴 공백의 시작~끝 시각"),
     ]
     per = []
-    for i in ALL_ITEMS:  # 12-09: CSV는 측정 물질 7종 전부(그 굴뚝이 재지 않는 물질은 빈칸). 먼지는 mg/Sm³
+    for i in ALL_ITEMS:  # 12-09: CSV는 측정 물질 5종 전부(그 굴뚝이 재지 않는 물질은 빈칸). 먼지는 mg/Sm³
         n, u = ITEM_LABEL[i], unit_of(i)
         per += [
             (f"{i}_limit", f"{n} 허용기준({u})", u, f"{n} 허용기준(자료에 실린 가장 최근 값)"),
@@ -149,7 +149,7 @@ def csv_rows(rows: list[dict], period: Period, expected: int) -> list[list[str]]
     one_day = is_one_day(period)
     out = []
     for row in rows:
-        v = stack_view(row, expected, ALL_ITEMS)  # CSV는 7종 전부(12-09)
+        v = stack_view(row, expected, ALL_ITEMS)  # CSV는 5종 전부(12-09)
         site, stack = _site_stack(row)
         if one_day:
             head = [f"{period.start:%Y-%m-%d}"]

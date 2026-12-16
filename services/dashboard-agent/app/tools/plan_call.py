@@ -272,7 +272,7 @@ def _stack_of_site(db: Db, tool: str, site_id: str, name: str, code: str | None,
 
 # ── 카드별 호출 ───────────────────────────────────────────────
 def _item(args: dict) -> str:
-    """실측 물질(7종, 12-10). 먼지는 dust로도 받는다. AI 예측은 _card_decision·_card_forecast가 2종만 받는다."""
+    """실측 물질(5종, 12-10). 먼지는 dust로도 받는다. AI 예측은 _card_decision·_card_forecast가 2종만 받는다."""
     item = POLLUTANT_CODE.get(str(args.get("pollutant") or "nox"), str(args.get("pollutant") or "nox"))
     if item not in ALL_ITEMS:
         raise PlanError(f"지금 조회할 수 있는 물질은 {', '.join(ITEM_LABEL[i] for i in ALL_ITEMS)}입니다.")

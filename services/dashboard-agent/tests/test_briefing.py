@@ -32,7 +32,7 @@ def _ask(pgdb, bd, msg, ref, monkeypatch):
 def test_cause_question_looks_at_the_value_the_trend_and_the_ai_reason_then_the_model_writes(pgdb, monkeypatch):
     """12-14 실측: '왜 경고가 떴는지'에 AI 근거만 보고 실측값을 보지 않았다."""
     bd = Fake([SAID])
-    out = _ask(pgdb, bd, "가나에너지 1번 굴뚝에 왜 경고가 떴는지 원인을 알려줘", {"id": "status-top-risk-cause", "target": "가나에너지 1번 굴뚝"}, monkeypatch)
+    out = _ask(pgdb, bd, "가나에너지 1번 굴뚝이 왜 위험 단계인지 원인을 알려줘", {"id": "status-top-risk-cause", "target": "가나에너지 1번 굴뚝"}, monkeypatch)
     assert len(bd.seen) == 1  # 모델은 답 글 한 번만
     sent = bd.seen[0]["messages"]
     assert [p["toolUse"]["name"] for p in sent[-2]["content"]] == ["data_status", "data_query", "ai_prediction"]
