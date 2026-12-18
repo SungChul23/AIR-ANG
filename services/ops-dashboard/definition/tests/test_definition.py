@@ -118,8 +118,8 @@ def test_model_filters_split_classification_and_regression():
     # 고르면 비교용으로 보인다(기록은 지우지 않는다)
     # 목록은 데이터에서 읽는다(목록 고정 SelectableValues는 Quick이 이 필터에 거부, 2026-12-07 배포 오류)
     assert all("SelectableValues" not in c["Dropdown"] for c in e_sheet["FilterControls"])
-    operating = [["N5.2-C (NOx 분류 · 60분 안 90% 진입)", "S8.1-C (SOx 분류 · 국내 학습 · 60분 안 90% 진입)"],
-                 ["N6.2-R (NOx 회귀 · 변화량 방식 60분 뒤 비율)", "S6.3-R (SOx 회귀 · 직접 방식 60분 뒤 비율)"]]
+    operating = [["[최신] N5.2-C (NOx 분류 · 60분 안 90% 진입)", "[최신] S8.1-C-T1 (SOx 분류 · 국내 학습 · 임계 0.225 · 12-14~)"],
+                 ["[최신] N6.2-R (NOx 회귀 · 변화량 방식 60분 뒤 비율)", "[최신] S6.3-R (SOx 회귀 · 직접 방식 60분 뒤 비율)"]]
     defaults = {g["FilterGroupId"]: g["Filters"][0]["CategoryFilter"]["Configuration"]["FilterListConfiguration"]
                 ["CategoryValues"] for g in d["FilterGroups"] if g["FilterGroupId"].endswith("model-group")}
     assert defaults == {"e-clf-model-group": operating[0], "e-reg-model-group": operating[1]}
@@ -127,6 +127,12 @@ def test_model_filters_split_classification_and_regression():
     # 바로 전 운영 모델(S5.1-C)은 따로 고를 수 있지만 기본 선택에는 없다
     assert "{model_id} = 'S5.1-C', 'S5.1-C (SOx 분류 · 대만 학습 · 12-11까지 운영, 비교용)'" in build.CALC_EXPR["clf_model"]
     assert all("S5.1-C" not in v for v in defaults["e-clf-model-group"])
+    # 12-14 T1: model_id가 같은 S8.1-C라 임계값으로 나눈다. T1 조건이 이전 S8.1-C보다 먼저 나와야 한다(ifelse는 처음 맞는 것)
+    expr = build.CALC_EXPR["clf_model"]
+    t1 = "{model_id} = 'S8.1-C' AND {threshold} >= 0.22, '[최신] S8.1-C-T1"
+    old = "{model_id} = 'S8.1-C', 'S8.1-C (SOx 분류 · 국내 학습 · 임계 0.204"
+    assert t1 in expr and old in expr and expr.index(t1) < expr.index(old)
+    assert all(v.startswith("[최신] ") for v in build.OPERATING_MODELS.values())
 
 
 def test_time_axis_charts_go_old_left_to_new_right():

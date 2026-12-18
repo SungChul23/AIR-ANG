@@ -87,9 +87,15 @@ variable "model_slots" {
   # 2026-12-11 sox_clf 교체(E 요청): S5.1-C(대만 학습, 운영 재현율 20~30%) → S8.1-C(V8.1 CatBoost, K-TMS 실측 학습, 임계 0.204).
   #                       피처·이력(sox-partial-v2)·catboost 버전이 S5.1-C와 같아 추론 코드·이미지는 그대로. 주말 지켜보고 나아지지 않으면 되돌린다:
   #                       S5.1-C e-ml-training-5/CatBoost/S5.1-C/02cca9e1d019/e-ml-v5-1-s5-1-c-02cca9e1d019-2026-12-02-04-40-38-312/output/model.tar.gz
+  # 2026-12-14 sox_clf 임계값만 교체(E 요청): S8.1-C(임계 0.204) → 패키지 S8.1-C-T1(임계 0.225). 재학습 없음(model.joblib SHA-256 동일),
+  #                       metadata.model_id는 S8.1-C 그대로(model_version V8.1-T1), 임계값은 metadata의 0.225를 쓴다(공통 임계값으로 덮지 않음).
+  #                       패키지 SHA-256 25e0fb84b35ed34b5e411755ac2fe10ce216d1c969e4031515253b58196836a5. NOx·회귀 슬롯은 그대로.
+  #                       E 탐색 평가(12-06~12-09, 138,367행·양성 185): P 12.35→13.54%, R 37.84→36.22%, F2 0.2678→0.2713, 오경보 묶음 213→185.
+  #                       되돌리기(지난 S8.1-C, 임계 0.204):
+  #                       S8.1-C e-ml-training-8/CatBoost/S8.1-C/22e332d7a270/e-ml-v8-1-s8-1-c-22e332d7a270-2026-12-11-01-39-17-337/output/model.tar.gz
   default = {
     nox_clf       = "s3://sagemaker-ap-northeast-2-952900391026/e-ml-training-5/CatBoost/N5.2-C/98197efd0fe2/e-ml-v5-2-n5-2-c-98197efd0fe2-2026-12-02-05-52-09-122/output/model.tar.gz"
-    sox_clf       = "s3://sagemaker-ap-northeast-2-952900391026/e-ml-training-8/CatBoost/S8.1-C/22e332d7a270/e-ml-v8-1-s8-1-c-22e332d7a270-2026-12-11-01-39-17-337/output/model.tar.gz"
+    sox_clf       = "s3://sagemaker-ap-northeast-2-952900391026/e-ml-training-8/CatBoost/S8.1-C-T1/threshold-0.225/model.tar.gz"
     nox_reg       = "" # 2026-12-07 끔(N6.3-R)
     sox_reg       = "s3://sagemaker-ap-northeast-2-952900391026/e-ml-training-6/S6.3-R/output/68599bfc6997/e-ml-reg-cat-s6-3-r-68599bfc6997-2026-12-04-02-07-49-847/output/model.tar.gz"
     nox_delta_reg = "s3://sagemaker-ap-northeast-2-952900391026/e-ml-training-6/N6.2-R/output/81555470b594/e-ml-reg-lgbm-n6-2-r-81555470b594-2026-12-04-01-40-43-420/output/model.tar.gz"
