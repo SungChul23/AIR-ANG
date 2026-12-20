@@ -64,9 +64,8 @@ https://github.com/user-attachments/assets/c26e3a76-e524-4649-8ffc-4ee294298211
 📄 **[현황판 전체 PDF (탭 6개, 2026-12-18)](docs/assets/report/ops-dashboard-2026-12-18.pdf)** — 플랫폼 · 수집 · 연기 라이브 · 데이터 계약 · 에이전트 · 모델. 사업장 이름과 사용자 질문이 담긴 표 2개는 공개본에서 뺐습니다.
 
 <details>
-<summary><b>더 보기</b> — 화면 튜토리얼 16단계, 발표회 포스터</summary>
+<summary><b>더 보기</b> — 발표회 포스터</summary>
 
-<p align="center"><img src="docs/assets/demo/tutorial.gif" width="100%" alt="모키가 안내하는 화면 튜토리얼 16단계"></p>
 <p align="center"><img src="docs/assets/presentation-poster.png" width="360" alt="기업 MATCH 프로젝트 발표회 포스터"></p>
 </details>
 
