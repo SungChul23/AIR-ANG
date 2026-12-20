@@ -4,7 +4,7 @@
 
 <h1 align="center">아리랑 AIR-ANG</h1>
 
-<p align="center"><b>굴뚝 TMS 데이터 파이프라인 · AI 사전 예측</b><br><sub>저장소 이름: Smokestack Guard</sub></p>
+<p align="center"><b>굴뚝 TMS 데이터 파이프라인 · AI 사전 예측</b><br><sub>개발 당시 이름: Smokestack Guard</sub></p>
 
 > 전국 굴뚝의 30분 측정값을 **빠짐없이 모으고**, 배출허용기준에 가까워지는 배출구를 **1시간 먼저 알리고**, **근거와 함께 설명**합니다.
 
