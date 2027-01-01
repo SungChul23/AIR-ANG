@@ -1,0 +1,4 @@
+law_chunks.json
+.build/
+*.duckdb
+__pycache__/

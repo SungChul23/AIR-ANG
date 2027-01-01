@@ -1,0 +1,5 @@
+# Packed into the Lambda zip (boto3 is already there). duckdb must match the version that wrote the DB file.
+duckdb==2.0.1
+fastapi>=0.115,<1
+mangum>=0.19,<1
+pyjwt>=2.9,<3
